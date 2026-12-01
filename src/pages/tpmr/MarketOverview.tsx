@@ -57,24 +57,24 @@ function SignalDateWithSessions({ date, sessions }: { date: string | null; sessi
 
 function NumCell({ children, group }: { children: React.ReactNode; group?: boolean }) {
   return (
-    <td className={cn("py-1.5 pl-3 text-right tabular-nums", group && "border-l border-border/60")}>{children}</td>
+    <td className={cn("py-1.5 pl-2 text-right tabular-nums", group && "border-l border-border/60")}>{children}</td>
   );
 }
 
 function SignalCell({ value, group }: { value: string; group?: boolean }) {
   return (
-    <td className={cn("py-1.5 pl-3", group && "border-l border-border/60")}>
+    <td className={cn("py-1.5 pl-2", group && "border-l border-border/60")}>
       <SignalBadge value={value} />
     </td>
   );
 }
 
 function DateCell({ value }: { value: string }) {
-  return <td className="py-1.5 pl-3 text-[10px] tabular-nums text-surface-foreground">{value}</td>;
+  return <td className="py-1.5 pl-2 whitespace-nowrap text-[10px] tabular-nums text-surface-foreground">{value}</td>;
 }
 
 function DaysCell({ value }: { value: number }) {
-  return <td className="py-1.5 pl-3 text-right text-[10px] tabular-nums text-muted-foreground">{value}d</td>;
+  return <td className="py-1.5 pl-2 pr-3 text-right whitespace-nowrap text-[10px] tabular-nums text-muted-foreground">{value}d</td>;
 }
 
 const dash = (n: number | null) => (n == null ? "—" : String(n));
@@ -294,43 +294,43 @@ export default function MarketOverview() {
       <div className="px-3 pb-3">
         <Panel title="Sector Analysis — All Systems" eyebrow="1D">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs min-w-[1900px]">
+            <table className="w-full text-[11px]">
               <thead className="text-[9px] uppercase tracking-wider text-muted-foreground">
                 <tr>
-                  <th rowSpan={3} className="pb-1 text-left align-bottom font-medium">Sector</th>
-                  <th colSpan={8} className="border-l border-border/60 pb-1 pl-3 text-left font-medium">Risk On/Off Composite</th>
-                  <th colSpan={5} className="border-l border-border/60 pb-1 pl-3 text-left font-medium">Trend System</th>
-                  <th colSpan={5} className="border-l border-border/60 pb-1 pl-3 text-left font-medium">Dual Trend System · Short-Term</th>
-                  <th colSpan={5} className="border-l border-border/60 pb-1 pl-3 text-left font-medium">Dual Trend System · Long-Term</th>
+                  <th rowSpan={3} className="pb-1 pr-3 text-left align-bottom font-medium">Sector</th>
+                  <th colSpan={8} className="border-l border-border/60 pb-1 pl-2 text-left font-medium">Risk On/Off Composite</th>
+                  <th colSpan={5} className="border-l border-border/60 pb-1 pl-2 text-left font-medium">Trend System</th>
+                  <th colSpan={5} className="border-l border-border/60 pb-1 pl-2 text-left font-medium">Dual Trend System · Short-Term</th>
+                  <th colSpan={5} className="border-l border-border/60 pb-1 pl-2 text-left font-medium">Dual Trend System · Long-Term</th>
                 </tr>
                 <tr>
-                  <th colSpan={4} className="border-l border-border/60 pl-3 pb-1 text-left font-medium">Risk ST</th>
-                  <th colSpan={4} className="border-l border-border/60 pl-3 pb-1 text-left font-medium">Risk LT</th>
+                  <th colSpan={4} className="border-l border-border/60 pl-2 pb-1 text-left font-medium">Risk ST</th>
+                  <th colSpan={4} className="border-l border-border/60 pl-2 pb-1 text-left font-medium">Risk LT</th>
                 </tr>
                 <tr className="border-b border-border/60">
-                  <th className="border-l border-border/60 py-1 pl-3 text-right font-medium">Composite Level</th>
-                  <th className="py-1 pl-3 text-left font-medium">Signal Status</th>
-                  <th className="py-1 pl-3 text-left font-medium">Signal Date</th>
-                  <th className="py-1 pl-3 text-right font-medium">Signal Days</th>
-                  <th className="border-l border-border/60 py-1 pl-3 text-right font-medium">Composite Level</th>
-                  <th className="py-1 pl-3 text-left font-medium">Signal Status</th>
-                  <th className="py-1 pl-3 text-left font-medium">Signal Date</th>
-                  <th className="py-1 pl-3 text-right font-medium">Signal Days</th>
-                  <th className="border-l border-border/60 py-1 pl-3 text-right font-medium" title="trend_value1 · LT Trend Composite, 0-10">LT Trend Composite</th>
-                  <th className="py-1 pl-3 text-right font-medium" title="trend_value2 · ST Trend Composite, 0-10">ST Trend Composite</th>
-                  <th className="py-1 pl-3 text-left font-medium">Signal Status</th>
-                  <th className="py-1 pl-3 text-left font-medium">Signal Date</th>
-                  <th className="py-1 pl-3 text-right font-medium">Signal Days</th>
-                  <th className="border-l border-border/60 py-1 pl-3 text-right font-medium">Trend Level</th>
-                  <th className="py-1 pl-3 text-right font-medium">Relative Level</th>
-                  <th className="py-1 pl-3 text-left font-medium">Signal Status</th>
-                  <th className="py-1 pl-3 text-left font-medium">Signal Date</th>
-                  <th className="py-1 pl-3 text-right font-medium">Signal Days</th>
-                  <th className="border-l border-border/60 py-1 pl-3 text-right font-medium">Trend Level</th>
-                  <th className="py-1 pl-3 text-right font-medium">Relative Level</th>
-                  <th className="py-1 pl-3 text-left font-medium">Signal Status</th>
-                  <th className="py-1 pl-3 text-left font-medium">Signal Date</th>
-                  <th className="py-1 pl-3 text-right font-medium">Signal Days</th>
+                  <th className="border-l border-border/60 py-1 pl-2 text-right font-medium">Composite Level</th>
+                  <th className="py-1 pl-2 text-left font-medium">Signal Status</th>
+                  <th className="py-1 pl-2 text-left font-medium">Signal Date</th>
+                  <th className="py-1 pl-2 pr-3 text-right font-medium">Signal Days</th>
+                  <th className="border-l border-border/60 py-1 pl-2 text-right font-medium">Composite Level</th>
+                  <th className="py-1 pl-2 text-left font-medium">Signal Status</th>
+                  <th className="py-1 pl-2 text-left font-medium">Signal Date</th>
+                  <th className="py-1 pl-2 pr-3 text-right font-medium">Signal Days</th>
+                  <th className="border-l border-border/60 py-1 pl-2 text-right font-medium" title="trend_value1 · LT Trend Composite, 0-10">LT Trend Composite</th>
+                  <th className="py-1 pl-2 text-right font-medium" title="trend_value2 · ST Trend Composite, 0-10">ST Trend Composite</th>
+                  <th className="py-1 pl-2 text-left font-medium">Signal Status</th>
+                  <th className="py-1 pl-2 text-left font-medium">Signal Date</th>
+                  <th className="py-1 pl-2 pr-3 text-right font-medium">Signal Days</th>
+                  <th className="border-l border-border/60 py-1 pl-2 text-right font-medium">Trend Level</th>
+                  <th className="py-1 pl-2 text-right font-medium">Relative Level</th>
+                  <th className="py-1 pl-2 text-left font-medium">Signal Status</th>
+                  <th className="py-1 pl-2 text-left font-medium">Signal Date</th>
+                  <th className="py-1 pl-2 pr-3 text-right font-medium">Signal Days</th>
+                  <th className="border-l border-border/60 py-1 pl-2 text-right font-medium">Trend Level</th>
+                  <th className="py-1 pl-2 text-right font-medium">Relative Level</th>
+                  <th className="py-1 pl-2 text-left font-medium">Signal Status</th>
+                  <th className="py-1 pl-2 text-left font-medium">Signal Date</th>
+                  <th className="py-1 pl-2 pr-3 text-right font-medium">Signal Days</th>
                 </tr>
               </thead>
               <tbody>
@@ -339,7 +339,7 @@ export default function MarketOverview() {
                 )}
                 {(data?.sectors ?? []).map((r) => (
                   <tr key={r.code} className="border-t border-border/50">
-                    <td className="py-1.5">{r.label}</td>
+                    <td className="py-1.5 pr-3">{r.label}</td>
                     <NumCell group>{r.riskST.level}</NumCell>
                     <SignalCell value={r.riskST.signal} />
                     <DateCell value={r.riskST.date} />
