@@ -84,7 +84,7 @@ export function DtTransactionsPanel({
               {showAmounts && <div className="text-right">Shares</div>}
               <div className="text-right">Price</div>
               {showAmounts && <div className="text-right">Amount</div>}
-              <div className="text-right">{showAmounts ? "Realized" : "Realized %"}</div>
+              <div className="text-right">{showAmounts ? "Realized" : "% of Acct"}</div>
             </div>
             {rows.map((t, i) => (
               <div key={`${t.date}-${t.symbol}-${i}`} className={`${cols} py-1.5 border-b border-border/60 text-xs`}>
@@ -97,7 +97,8 @@ export function DtTransactionsPanel({
                 {showAmounts ? (
                   <div className={`tabular-nums text-right ${toneClass(t.realizedUsd)}`}>{fmtUsd(t.realizedUsd)}</div>
                 ) : (
-                  <div className={`tabular-nums text-right ${toneClass(t.realizedPct)}`}>{fmtPct(t.realizedPct, { sign: true })}</div>
+                  // Trade size, not a return: neutral color, no sign.
+                  <div className="tabular-nums text-right text-surface-foreground">{fmtPct(t.pctOfAcct ?? null)}</div>
                 )}
               </div>
             ))}

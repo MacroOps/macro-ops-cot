@@ -112,7 +112,8 @@ describe("parseDtTransactions", () => {
       ["2026-01-12", "Purchase", "SPYM", 100, 1749.73],
       ["2026-01-13", "Purchase (Reinvested)", "SPYM", 3.5933, 1753.32],
     ]);
-    expect(book.transactions[0]).toMatchObject({ amount: 3662.75, realizedUsd: 2159.95, realizedPct: 143.73 });
+    expect(book.transactions[0]).toMatchObject({ amount: 3662.75, realizedUsd: 2159.95, realizedPct: 143.73, pctOfAcct: 2.87 });
+    expect(book.transactions[1]).toMatchObject({ action: "Purchase", pctOfAcct: null });
     expect(book.skipped).toBe(0);
   });
 

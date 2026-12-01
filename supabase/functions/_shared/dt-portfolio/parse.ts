@@ -138,6 +138,8 @@ export type DtTransaction = {
   avgCost: number | null;
   realizedUsd: number | null;
   realizedPct: number | null;
+  /** Trade size as a percent of the account, from the sheet's "% of Acct" column. Absent in responses from functions deployed before this column was read. */
+  pctOfAcct?: number | null;
 };
 
 export type DtBook = {
@@ -177,6 +179,8 @@ export function parseDtTransactions(csv: string): DtBook {
     realizedUsd: col("Realized Gain/(Loss) ($)"),
     realizedPct: col("Realized Gain/(Loss) (%)"),
   };
+  // Optional: an older sheet without this column still parses; the field is then null.
+  const pctAcctIdx = header.indexOf("% of Acct");
 
   let openingDate = "";
   let openingCash: number | null = null;
@@ -229,6 +233,7 @@ export function parseDtTransactions(csv: string): DtBook {
         avgCost: parseNumber(r[C.avgCost]),
         realizedUsd: parseNumber(r[C.realizedUsd]),
         realizedPct: parseNumber(r[C.realizedPct]),
+        pctOfAcct: pctAcctIdx >= 0 ? parseNumber(r[pctAcctIdx]) : null,
       });
     }
     // Anything else (subtotals, totals, the second header row, blank rows) is not data.
