@@ -34,8 +34,10 @@ function Notice({ tone, children }: { tone: "info" | "warn"; children: ReactNode
   return <div className={`text-xs border px-3 py-2 rounded-sm ${cls}`}>{children}</div>;
 }
 
+/** Warnings only (in boxes). The as-of dates are shown under the page title. */
 function Notices({ data }: { data: DtPortfolioData }) {
   const missing = data.missingPrices ?? [];
+  if (data.pricesStatus !== "unavailable" && missing.length === 0) return null;
   return (
     <div className="px-4 pt-4 space-y-2">
       {data.pricesStatus === "unavailable" && (
@@ -46,9 +48,6 @@ function Notices({ data }: { data: DtPortfolioData }) {
           No price for {missing.join(", ")}. Their value and gain are left out of the totals.
         </Notice>
       )}
-      <Notice tone="info">
-        Positions reflect transactions through {fmtDate(data.transactionsAsOf)}. Value and S&amp;P 500 TR are through {fmtDate(data.seriesAsOf)}.
-      </Notice>
     </div>
   );
 }
@@ -177,7 +176,11 @@ export default function TpDeanPortfolio() {
       <PageHeader
         eyebrow="Turning Point"
         title="Dual Trend Portfolio"
-        description="Value against the S&P 500 total return, positions, sector mix and realized and unrealized gains."
+        description={
+          data
+            ? `Positions reflect transactions through ${fmtDate(data.transactionsAsOf)}. Value and S&P 500 TR are through ${fmtDate(data.seriesAsOf)}.`
+            : undefined
+        }
         actions={
           <>
             <button
