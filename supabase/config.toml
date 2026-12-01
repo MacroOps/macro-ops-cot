@@ -18,3 +18,6 @@ verify_jwt = false
 
 [functions.dual-trend-read]
 verify_jwt = false
+
+[functions.dt-portfolio-read]
+verify_jwt = false
