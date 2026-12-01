@@ -141,6 +141,13 @@
       "when": 1796099367643,
       "tag": "0019_dt_portfolio_price_source",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796099770028,
+      "tag": "0020_dt_portfolio_revoke_public_select",
+      "breakpoints": true
     }
   ]
 }
