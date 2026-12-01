@@ -8,6 +8,12 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { claimsFromOutsetaJwt, isCollectivePlanUid, isStaffPlanUid, isTurningPointPlanUid } from "../_shared/outseta-jwt.ts";
 import { parseDtPortfolioSeries, parseDtTransactions } from "../_shared/dt-portfolio/parse.ts";
 import { rebuildHoldings } from "../_shared/dt-portfolio/holdings.ts";
+import {
+  performance as dtPerformance,
+  realizedPnl,
+  sectorComposition,
+  unrealizedPnl,
+} from "../_shared/dt-portfolio/metrics.ts";
 import { loadDtSheets } from "../_shared/dt-portfolio/sheet.ts";
 import { refreshPricesIfDue } from "../_shared/dt-portfolio/prices.ts";
 import {
@@ -95,6 +101,14 @@ Deno.serve(async (req) => {
     // Daily value, S&P 500 TR and cash % (cashPct null = N/A).
     series,
     seriesAsOf: series.at(-1)?.date ?? null,
+    // Phase 3 metrics. Performance comes from the sheet series; P&L and sectors use priced
+    // holdings only (unpriced ones are listed in unrealized.unpricedSymbols).
+    metrics: {
+      performance: dtPerformance(series),
+      realized: realizedPnl(book.transactions),
+      unrealized: unrealizedPnl(holdings),
+      sectors: sectorComposition(holdings),
+    },
     // Positions rebuilt from the 12/31/2025 block plus every transaction.
     holdings,
     mismatches: rebuilt.mismatches,
