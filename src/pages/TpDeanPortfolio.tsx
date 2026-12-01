@@ -2,12 +2,14 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/hud/AppShell";
 import { HudLoader } from "@/components/hud/HudLoader";
 import { PageHeader } from "@/components/hud/PageHeader";
+import { DtCashChart } from "@/components/dtPortfolio/DtCashChart";
 import { DtPortfolioChart } from "@/components/dtPortfolio/DtPortfolioChart";
 import { DtHoldingsTable } from "@/components/dtPortfolio/DtHoldingsTable";
 import { DtSectorTable, DtTransactionsPanel } from "@/components/dtPortfolio/DtBreakdowns";
 import { useDtPortfolio, type DtPortfolioData } from "@/hooks/useDtPortfolio";
 import { OutsetaEdgeError } from "@/lib/outseta/edge";
 import { fmtDate, fmtPct, fmtUsd, toneClass } from "@/lib/dtPortfolio/format";
+import { provisionalCashRun } from "@/lib/dtPortfolio/view";
 import { RefreshCw, Loader2 } from "lucide-react";
 
 function accessMessage(e: unknown): string {
@@ -55,6 +57,8 @@ function StatGrid({ data }: { data: DtPortfolioData }) {
   const m = data.metrics;
   const p = m?.performance;
   const hasCost = (m?.unrealized.costUsd ?? 0) > 0;
+  const run = provisionalCashRun(data.series);
+  const cashProvisional = !!run && !!p?.cashDate && p.cashDate >= run.from && p.cashDate <= run.to;
   return (
     <div className="px-4 py-4 grid grid-cols-2 md:grid-cols-4 gap-2">
       <Stat label="Portfolio value" value={fmtUsd(p?.value)} sub={`as of ${fmtDate(p?.asOf)}`} />
@@ -80,7 +84,7 @@ function StatGrid({ data }: { data: DtPortfolioData }) {
       <Stat
         label="Cash"
         value={fmtPct(p?.cashPct)}
-        sub={p?.cashDate ? `as of ${fmtDate(p.cashDate)} · ${fmtUsd(p.cashUsd)}` : undefined}
+        sub={p?.cashDate ? `as of ${fmtDate(p.cashDate)} · ${fmtUsd(p.cashUsd)}${cashProvisional ? " · provisional" : ""}` : undefined}
       />
       <Stat
         label="Realized gain"
@@ -126,6 +130,7 @@ function PortfolioBody({ data }: { data: DtPortfolioData }) {
       <StatGrid data={data} />
       <div className="px-4 pb-4 space-y-4">
         <DtPortfolioChart series={data.series} asOf={data.seriesAsOf} />
+        <DtCashChart series={data.series} />
         <DtSectorTable rows={data.metrics?.sectors.rows} pricedUsd={data.metrics?.sectors.pricedUsd} />
         <DtHoldingsTable holdings={data.holdings} />
         <DtTransactionsPanel transactions={data.transactions} asOf={data.transactionsAsOf} />

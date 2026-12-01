@@ -19,6 +19,30 @@ export function rebaseSeries(series: DtDay[]): RebasedPoint[] {
     }));
 }
 
+export type CashPoint = { date: string; label: string; cashPct: number };
+
+/** Days with a cash % in the sheet, in date order. */
+export function cashPoints(series: DtDay[]): CashPoint[] {
+  return series
+    .filter((d): d is DtDay & { cashPct: number } => d.cashPct !== null)
+    .map((d) => ({ date: d.date, label: fmtDate(d.date), cashPct: d.cashPct }));
+}
+
+/**
+ * A trailing run of the exact same cash % for `minDays` or more days. The value moves every
+ * day, so a flat cash % means the figure was filled in by hand, not measured. It stops being
+ * flagged as soon as the sheet gets real values again.
+ */
+export function provisionalCashRun(series: DtDay[], minDays = 4): { from: string; to: string; days: number } | null {
+  const pts = cashPoints(series);
+  if (!pts.length) return null;
+  const last = pts[pts.length - 1];
+  let i = pts.length - 1;
+  while (i > 0 && pts[i - 1].cashPct === last.cashPct) i--;
+  const days = pts.length - i;
+  return days >= minDays ? { from: pts[i].date, to: last.date, days } : null;
+}
+
 /** Priced holdings by value (largest first), then unpriced ones by cost. */
 export function sortHoldings(holdings: DtHolding[]): DtHolding[] {
   return [...holdings].sort((a, b) => {
