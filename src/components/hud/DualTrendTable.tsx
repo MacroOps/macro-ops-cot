@@ -7,23 +7,28 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LevelBar, SignalBadge } from "@/components/hud/SignalBadge";
 import { cn } from "@/lib/utils";
 import type { DualTrendSection } from "@/lib/dualTrend/config";
-import type { DtHorizon, DualTrendRow } from "@/lib/dualTrend/build";
+import type { DtHorizon, DtSignal, DualTrendRow } from "@/lib/dualTrend/build";
 import { useDualTrendReturns, useDualTrendUniverse } from "@/hooks/useDualTrendUniverse";
 import type { Ret } from "@/lib/dualTrend/returns";
 
 type SortKey =
   | "symbol" | "name" | "group" | "subGroup"
-  | "ltTrend" | "ltRelative" | "ltDays" | "ltRet" | "ltNet"
-  | "stTrend" | "stRelative" | "stDays" | "stRet" | "stNet";
+  | "ltTrend" | "ltRelative" | "ltSignal" | "ltDays" | "ltRet" | "ltNet"
+  | "stTrend" | "stRelative" | "stSignal" | "stDays" | "stRet" | "stNet";
 
 type View = DualTrendRow & { ltR?: Ret; stR?: Ret };
 
 const badge = (s: DtHorizon["signal"]) => s.toUpperCase() as "BULLISH" | "BEARISH" | "NEUTRAL";
 
+// Signal order for sorting: first click shows Bullish first, then Neutral, then Bearish (not alphabetical).
+const SIGNAL_RANK: Record<DtSignal, number> = { Bullish: 0, Neutral: 1, Bearish: 2 };
+
 function sortValue(r: View, k: SortKey): number | string | null {
   switch (k) {
     case "ltTrend": return r.lt.trend;
     case "ltRelative": return r.lt.relative;
+    case "ltSignal": return SIGNAL_RANK[r.lt.signal];
+    case "stSignal": return SIGNAL_RANK[r.st.signal];
     case "ltDays": return r.lt.days;
     case "ltRet": return r.ltR?.ret ?? null;
     case "ltNet": return r.ltR?.net ?? null;
@@ -166,6 +171,8 @@ export function DualTrendTable({ section }: { section: DualTrendSection }) {
       if (av === null) return 1;
       if (bv === null) return -1;
       const cmp = typeof av === "number" && typeof bv === "number" ? av - bv : String(av).localeCompare(String(bv));
+      // Ties (for example the same signal) keep a predictable order: by symbol.
+      if (cmp === 0) return a.symbol.localeCompare(b.symbol);
       return dir === "asc" ? cmp : -cmp;
     });
   }, [data, q, group, sort, returns]);
@@ -239,13 +246,13 @@ export function DualTrendTable({ section }: { section: DualTrendSection }) {
                 {th(subLabel, "subGroup")}
                 {th("LT Trend", "ltTrend")}
                 {th("LT Relative", "ltRelative")}
-                <th className="text-left py-1 font-medium">LT Signal</th>
+                {th("LT Signal", "ltSignal")}
                 {th("LT Days", "ltDays", "right")}
                 {th("LT Return", "ltRet", "right")}
                 {th("LT Net", "ltNet", "right")}
                 {th("ST Trend", "stTrend", "left", "pl-3")}
                 {th("ST Relative", "stRelative")}
-                <th className="text-left py-1 font-medium">ST Signal</th>
+                {th("ST Signal", "stSignal")}
                 {th("ST Days", "stDays", "right")}
                 {th("ST Return", "stRet", "right")}
                 {th("ST Net", "stNet", "right", "pr-2")}
