@@ -538,18 +538,21 @@ export type Database = {
           as_of: string
           close: number
           fetched_at: string
+          source: string
           symbol: string
         }
         Insert: {
           as_of: string
           close: number
           fetched_at?: string
+          source?: string
           symbol: string
         }
         Update: {
           as_of?: string
           close?: number
           fetched_at?: string
+          source?: string
           symbol?: string
         }
         Relationships: []
