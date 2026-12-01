@@ -70,6 +70,26 @@ describe("summarizeTctm", () => {
   });
 });
 
+describe("summarizeTctm reading and sessions", () => {
+  it("returns the sheet reading in percent, sessions since the signal, and a long-term trend row", () => {
+    const n = 100;
+    const s = summarizeTctm(
+      buildDataset(
+        sheet(n, (row, i) => {
+          if (i === 80) row[colIndex("U")] = "1"; // Risk-Off signal, 20 sessions before the last
+          if (i === n - 1) row[colIndex("N")] = "41.67";
+        }),
+      ),
+    );
+    const riskoff = s.rows.find((r) => r.id === "riskoff")!;
+    expect(riskoff.reading).toBe(41.67);
+    expect(riskoff.signalSessions).toBe(n - 80);
+    const lt = s.longTermTrend;
+    expect(lt.state).toBe(lt.value === 1 ? "bull" : lt.value === -1 ? "bear" : "neutral");
+    expect(lt.signalDate).toBeNull(); // the fixture never changes trend, so there is no trend change to date
+  });
+});
+
 describe("formatShortDate", () => {
   it("formats ISO dates as MM/DD/YY", () => {
     expect(formatShortDate("2026-04-22")).toBe("04/22/26");
