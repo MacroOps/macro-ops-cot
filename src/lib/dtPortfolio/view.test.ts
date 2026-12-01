@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DtDay } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
-import { cashPoints, cashZone, provisionalCashRun, rebaseSeries, sortHoldings } from "./view";
+import { cashPoints, cashZone, rebaseSeries, sortHoldings } from "./view";
 
 describe("cashZone", () => {
   it("puts exactly 20 in BULLISH and exactly 50 in BEARISH", () => {
@@ -33,27 +33,6 @@ describe("cashPoints", () => {
   });
 });
 
-describe("provisionalCashRun", () => {
-  const varied = [dayCash("2026-10-26", 40.69), dayCash("2026-10-27", 40.56), dayCash("2026-10-28", 40.43)];
-
-  it("flags a trailing run of the same value, from its first day to the last", () => {
-    const flat = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"].map((d) => dayCash(d, 38.85));
-    expect(provisionalCashRun([...varied, ...flat])).toEqual({ from: "2026-11-02", to: "2026-11-05", days: 4 });
-  });
-
-  it("does not flag a short run, or a flat run that is not at the end", () => {
-    const short = ["2026-11-02", "2026-11-03", "2026-11-04"].map((d) => dayCash(d, 38.85));
-    expect(provisionalCashRun([...varied, ...short])).toBeNull();
-    const flatThenMoving = [...["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"].map((d) => dayCash(d, 38.85)), dayCash("2026-11-06", 37.2)];
-    expect(provisionalCashRun(flatThenMoving)).toBeNull();
-  });
-
-  it("skips days with no cash value and returns null for an empty series", () => {
-    const flatWithGap = [dayCash("2026-11-02", 38.85), dayCash("2026-11-03", null), dayCash("2026-11-04", 38.85), dayCash("2026-11-05", 38.85), dayCash("2026-11-06", 38.85)];
-    expect(provisionalCashRun(flatWithGap)).toEqual({ from: "2026-11-02", to: "2026-11-06", days: 4 });
-    expect(provisionalCashRun([])).toBeNull();
-  });
-});
 
 const holding = (symbol: string, marketValue: number | null, costBasis: number | null = null): DtHolding => ({
   symbol, description: "", category: "", sector: "", qty: 1, avgCost: null, costBasis,

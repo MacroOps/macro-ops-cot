@@ -5,13 +5,11 @@ import { ChartLegend } from "@/components/charts/ChartLegend";
 import { ResponsiveContainer } from "@/components/charts/ResponsiveContainer";
 import { HudTooltip } from "@/components/charts/HudChartPrimitives";
 import type { DtDay } from "../../../supabase/functions/_shared/dt-portfolio/parse";
-import { fmtDate } from "@/lib/dtPortfolio/format";
 import {
   CASH_BEARISH_MIN,
   CASH_BULLISH_MAX,
   cashPoints,
   cashZone,
-  provisionalCashRun,
   type CashZone,
 } from "@/lib/dtPortfolio/view";
 
@@ -25,7 +23,6 @@ const ZONES: Array<{ zone: CashZone; y1: number; y2: (top: number) => number; fi
 /** Cash as a percent of the portfolio, day by day, from the sheet. */
 export function DtCashChart({ series }: { series: DtDay[] }) {
   const rows = useMemo(() => cashPoints(series), [series]);
-  const provisional = useMemo(() => provisionalCashRun(series), [series]);
   const latest = rows.length ? rows[rows.length - 1] : null;
   const asOf = latest?.date ?? null;
   // Top of the axis: at least 60%, so the BEARISH band is visible even when empty.
@@ -58,12 +55,6 @@ export function DtCashChart({ series }: { series: DtDay[] }) {
               <span>{z.range}</span>
             </span>
           ))}
-          {provisional && (
-            <span className="flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5 rounded-sm border border-dashed border-muted-foreground" />
-              <span>Provisional {fmtDate(provisional.from)}–{fmtDate(provisional.to)}, pending update</span>
-            </span>
-          )}
         </div>
         <div style={{ height: 240 }} data-chart-body="">
           <ResponsiveContainer width="100%" height="100%">
@@ -79,15 +70,6 @@ export function DtCashChart({ series }: { series: DtDay[] }) {
                   ifOverflow="extendDomain"
                 />
               ))}
-              {provisional && (
-                <ReferenceArea
-                  x1={fmtDate(provisional.from)}
-                  x2={fmtDate(provisional.to)}
-                  fill="none"
-                  stroke="hsl(var(--chart-axis))"
-                  strokeDasharray="3 3"
-                />
-              )}
               <XAxis dataKey="label" minTickGap={48} tick={{ fontSize: 10, fill: "hsl(var(--chart-axis))" }} stroke="hsl(var(--chart-grid))" />
               <YAxis
                 domain={[0, top]}
