@@ -19,6 +19,17 @@ export function rebaseSeries(series: DtDay[]): RebasedPoint[] {
     }));
 }
 
+/** Cash zones (percent of portfolio). BULLISH includes exactly 20; BEARISH includes exactly 50. */
+export const CASH_BULLISH_MAX = 20;
+export const CASH_BEARISH_MIN = 50;
+export type CashZone = "BULLISH" | "NEUTRAL" | "BEARISH";
+
+export function cashZone(pct: number): CashZone {
+  if (pct <= CASH_BULLISH_MAX) return "BULLISH";
+  if (pct >= CASH_BEARISH_MIN) return "BEARISH";
+  return "NEUTRAL";
+}
+
 export type CashPoint = { date: string; label: string; cashPct: number };
 
 /** Days with a cash % in the sheet, in date order. */

@@ -1,7 +1,27 @@
 import { describe, expect, it } from "vitest";
 import type { DtDay } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
-import { cashPoints, provisionalCashRun, rebaseSeries, sortHoldings } from "./view";
+import { cashPoints, cashZone, provisionalCashRun, rebaseSeries, sortHoldings } from "./view";
+
+describe("cashZone", () => {
+  it("puts exactly 20 in BULLISH and exactly 50 in BEARISH", () => {
+    expect(cashZone(20)).toBe("BULLISH");
+    expect(cashZone(50)).toBe("BEARISH");
+  });
+
+  it("is NEUTRAL strictly between 20 and 50", () => {
+    expect(cashZone(20.01)).toBe("NEUTRAL");
+    expect(cashZone(38.85)).toBe("NEUTRAL");
+    expect(cashZone(49.99)).toBe("NEUTRAL");
+  });
+
+  it("is BULLISH below 20 and BEARISH above 50, with no gaps", () => {
+    expect(cashZone(5.13)).toBe("BULLISH");
+    expect(cashZone(0)).toBe("BULLISH");
+    expect(cashZone(50.01)).toBe("BEARISH");
+    expect(cashZone(100)).toBe("BEARISH");
+  });
+});
 
 const dayCash = (date: string, cashPct: number | null): DtDay => ({ date, value: 100, spxTr: null, cashPct });
 
