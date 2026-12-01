@@ -2,8 +2,9 @@ import { AppShell } from "@/components/hud/AppShell";
 import { PageHeader } from "@/components/hud/PageHeader";
 import { SignalBadge } from "@/components/hud/SignalBadge";
 import { useTpmrSystems, type SystemSnapshot } from "@/hooks/useTpmrSystems";
-import { useTpDtPortfolio } from "@/hooks/useTpDtPortfolio";
+import { useDtPortfolio } from "@/hooks/useDtPortfolio";
 import { useTctmStatus } from "@/hooks/useTctmStatus";
+import { fmtDate } from "@/lib/dtPortfolio/format";
 import { formatShortDate, type TctmStatusState } from "@/lib/tctm/status";
 import { cn } from "@/lib/utils";
 
@@ -80,10 +81,11 @@ const dash = (n: number | null) => (n == null ? "—" : String(n));
 
 export default function MarketOverview() {
   const { data, isLoading, error } = useTpmrSystems();
-  const dtBook = useTpDtPortfolio();
+  // Cash comes from the Dual Trend Portfolio sheet (latest saved cash %), the same source as the DT page.
+  const dt = useDtPortfolio();
   const tctm = useTctmStatus();
   const spx = data?.spx;
-  const cashRaw = dtBook.data?.cashWeightPct;
+  const cashRaw = dt.data?.metrics?.performance.cashPct ?? null;
   const cash = cashRaw == null || Number.isNaN(cashRaw) ? null : Math.max(0, Math.min(100, cashRaw));
   const band = cash == null ? null : cashBand(cash);
 
@@ -119,14 +121,14 @@ export default function MarketOverview() {
           title="House View Cash Level"
           eyebrow="1A"
           badge={
-            dtBook.data?.asOf ? (
-              <span className="text-[9px] text-muted-foreground">{dtBook.data.asOf}</span>
+            dt.data?.metrics?.performance.cashDate ? (
+              <span className="text-[9px] text-muted-foreground">{fmtDate(dt.data.metrics.performance.cashDate)}</span>
             ) : null
           }
         >
-          {dtBook.isLoading ? (
+          {dt.isLoading ? (
             <div className="py-3 text-xs text-muted-foreground">Loading…</div>
-          ) : dtBook.error ? (
+          ) : dt.error ? (
             <div className="py-3 text-xs text-destructive">Cash level unavailable</div>
           ) : (
             <div className="flex flex-1 flex-col justify-between gap-4">
