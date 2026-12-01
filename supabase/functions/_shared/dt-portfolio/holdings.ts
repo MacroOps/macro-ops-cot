@@ -1,6 +1,8 @@
 /**
- * Rebuilds the current holdings from the 12/31/2025 block plus every transaction,
- * and checks each step against the sheet's own "Qty Held (Running)" column.
+ * Rebuilds the current holdings from the 12/31/2025 block plus every transaction.
+ * The sheet's "Qty Held (Running)" column is the authority: it already reflects stock
+ * splits (CRWD 4-for-1 in 2026) that the transaction rows do not. Each row where
+ * previous quantity + transaction disagrees with it is reported for review.
  *
  * The sheet has no current prices. Holdings come back with marketPrice / marketValue
  * `null` (shown as NA); valuation.ts fills them from the saved closes.
@@ -18,11 +20,20 @@ export type DtMismatch = {
   date: string;
   symbol: string;
   action: string;
-  /** Quantity rebuilt from the opening block and the transactions so far. */
+  /** Previous held quantity plus this row's transaction quantity. */
   expectedQty: number;
-  /** Quantity the sheet reports on that row. */
+  /** Quantity the sheet reports on that row; this is the one used. */
   sheetQty: number;
+  /** "split" when sheetQty / expectedQty is a whole-number ratio (e.g. 4-for-1), else "difference". */
+  kind: "split" | "difference";
 };
+
+/** Whole-number ratio between the two quantities, either way (2-for-1, 1-for-10, ...). */
+function looksLikeSplit(expected: number, sheet: number): boolean {
+  if (expected <= 0 || sheet <= 0) return false;
+  const r = sheet > expected ? sheet / expected : expected / sheet;
+  return r >= 1.5 && Math.abs(r - Math.round(r)) < 0.001;
+}
 
 export type DtHolding = {
   symbol: string;
@@ -75,7 +86,8 @@ export function rebuildHoldings(book: DtBook): DtRebuild {
 
   for (const t of book.transactions) {
     const expectedQty = (qty.get(t.symbol) ?? 0) + t.qty;
-    qty.set(t.symbol, expectedQty);
+    const heldQty = t.qtyHeld ?? expectedQty;
+    qty.set(t.symbol, heldQty);
 
     if (t.qtyHeld !== null && Math.abs(expectedQty - t.qtyHeld) > QTY_TOLERANCE) {
       mismatches.push({
@@ -84,6 +96,7 @@ export function rebuildHoldings(book: DtBook): DtRebuild {
         action: t.action,
         expectedQty,
         sheetQty: t.qtyHeld,
+        kind: looksLikeSplit(expectedQty, t.qtyHeld) ? "split" : "difference",
       });
     }
 
@@ -93,7 +106,7 @@ export function rebuildHoldings(book: DtBook): DtRebuild {
       description: t.description || prev?.description || "",
       category: t.category || prev?.category || "",
       sector: t.sector || prev?.sector || "",
-      qty: expectedQty,
+      qty: heldQty,
       // Keep the last known cost figures; sold-out rows leave them blank.
       avgCost: t.avgCost ?? prev?.avgCost ?? null,
       costBasis: t.costBasis ?? prev?.costBasis ?? null,
