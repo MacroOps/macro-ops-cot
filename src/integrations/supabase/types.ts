@@ -515,6 +515,45 @@ export type Database = {
         }
         Relationships: []
       }
+      dt_portfolio_price_state: {
+        Row: {
+          id: number
+          last_error: string | null
+          last_refresh_at: string | null
+        }
+        Insert: {
+          id: number
+          last_error?: string | null
+          last_refresh_at?: string | null
+        }
+        Update: {
+          id?: number
+          last_error?: string | null
+          last_refresh_at?: string | null
+        }
+        Relationships: []
+      }
+      dt_portfolio_prices: {
+        Row: {
+          as_of: string
+          close: number
+          fetched_at: string
+          symbol: string
+        }
+        Insert: {
+          as_of: string
+          close: number
+          fetched_at?: string
+          symbol: string
+        }
+        Update: {
+          as_of?: string
+          close?: number
+          fetched_at?: string
+          symbol?: string
+        }
+        Relationships: []
+      }
       dual_trend_members: {
         Row: {
           as_of: string
