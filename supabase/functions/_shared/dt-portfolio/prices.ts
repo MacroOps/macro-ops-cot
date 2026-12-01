@@ -1,8 +1,17 @@
-// Saves the latest closes for the symbols DT Portfolio holds, from the Macro Ops API
+// Saves the latest closes for the symbols DT Portfolio holds. Source: the Macro Ops API
 // (/v1/prices, split_adjusted, same API key and 40/min throttle as the Dual Trend job).
-// Pages never call the API: they read dt_portfolio_prices through dt-portfolio-read.
+// Symbols the API does not carry (e.g. SPYM, HNGE) fall back to Yahoo's daily close.
+// Pages never call either source: they read dt_portfolio_prices through dt-portfolio-read.
 import { makeThrottle } from "../dual-trend/returns-math.ts";
-import { failedRefreshStamp, pruneBefore, refreshDue, windowStart } from "./valuation.ts";
+import {
+  closesFromYahooChart,
+  failedRefreshStamp,
+  pruneBefore,
+  refreshDue,
+  windowStart,
+  type SavedClose,
+  type YahooChart,
+} from "./valuation.ts";
 
 const BASE = Deno.env.get("MACRO_OPS_API_URL") ?? "";
 const KEY = Deno.env.get("MACRO_OPS_API_KEY") ?? "";
@@ -36,8 +45,8 @@ async function api(path: string, params: Record<string, string | number>): Promi
   throw new Error(`${path} rate limited`);
 }
 
-async function closesFor(symbol: string, start: string, end: string) {
-  const out: { symbol: string; as_of: string; close: number }[] = [];
+async function closesFor(symbol: string, start: string, end: string): Promise<SavedClose[]> {
+  const out: SavedClose[] = [];
   let offset = 0;
   for (;;) {
     const j = await api("/v1/prices", {
@@ -45,12 +54,28 @@ async function closesFor(symbol: string, start: string, end: string) {
     });
     for (const r of j?.data ?? []) {
       const close = Number(r.close);
-      if (r.date && Number.isFinite(close) && close > 0) out.push({ symbol, as_of: String(r.date).slice(0, 10), close });
+      if (r.date && Number.isFinite(close) && close > 0) {
+        out.push({ symbol, as_of: String(r.date).slice(0, 10), close, source: "api" });
+      }
     }
     if (j?.next_offset == null) break;
     offset = j.next_offset;
   }
   return out;
+}
+
+// Yahoo's public chart endpoint (same source symbol-returns uses). Raw close, split-adjusted
+// by Yahoo, so it matches the API's split_adjusted basis. Used only when the API has no rows.
+async function yahooChart(symbol: string): Promise<YahooChart> {
+  const r = await fetch(
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=3mo`,
+    { headers: { "User-Agent": "Mozilla/5.0 LovableBot" } },
+  );
+  if (!r.ok) {
+    await r.body?.cancel();
+    throw new Error(`yahoo ${r.status}`);
+  }
+  return r.json();
 }
 
 /**
@@ -77,15 +102,39 @@ export async function refreshPricesIfDue(sb: Db, symbols: string[], now = new Da
 
   const start = windowStart(now);
   const end = now.toISOString().slice(0, 10);
-  const rows: { symbol: string; as_of: string; close: number }[] = [];
+  const rows: SavedClose[] = [];
   const failed: string[] = [];
+  const fromYahoo: string[] = [];
+  const noPrice: string[] = [];
   for (const s of symbols) {
+    let apiRows: SavedClose[] = [];
     try {
-      rows.push(...(await closesFor(s, start, end)));
+      apiRows = await closesFor(s, start, end);
     } catch (e) {
-      failed.push(`${s}: ${e instanceof Error ? e.message : String(e)}`);
+      failed.push(`${s} api: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    if (apiRows.length) {
+      rows.push(...apiRows);
+      continue;
+    }
+    // The API has no data for this symbol: try Yahoo.
+    try {
+      const y = closesFromYahooChart(await yahooChart(s), s, start);
+      if (y.length) {
+        rows.push(...y);
+        fromYahoo.push(s);
+      } else {
+        noPrice.push(s);
+      }
+    } catch (e) {
+      failed.push(`${s} yahoo: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
+  // Human-readable notes for dt_portfolio_price_state.last_error (shown in the logs/state row).
+  const notes = [
+    noPrice.length ? `no price from API or Yahoo: ${noPrice.join(", ")}` : "",
+    fromYahoo.length ? `Yahoo fallback: ${fromYahoo.join(", ")}` : "",
+  ].filter(Boolean);
 
   try {
     for (let i = 0; i < rows.length; i += 500) {
@@ -102,8 +151,13 @@ export async function refreshPricesIfDue(sb: Db, symbols: string[], now = new Da
 
   if (failed.length) {
     // Some symbols failed: keep what we got, but come due again soon for the rest.
-    await sb.from("dt_portfolio_price_state").update({ last_refresh_at: failedRefreshStamp(now), last_error: failed.join("; ").slice(0, 500) }).eq("id", 1);
+    await sb.from("dt_portfolio_price_state").update({
+      last_refresh_at: failedRefreshStamp(now), last_error: [...failed, ...notes].join("; ").slice(0, 500),
+    }).eq("id", 1);
     return `partial: ${failed.length} failed`;
   }
-  return `refreshed: ${rows.length} closes`;
+  if (notes.length) {
+    await sb.from("dt_portfolio_price_state").update({ last_error: notes.join("; ").slice(0, 500) }).eq("id", 1);
+  }
+  return `refreshed: ${rows.length} closes${notes.length ? `; ${notes.join("; ")}` : ""}`;
 }

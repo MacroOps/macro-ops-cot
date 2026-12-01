@@ -4,10 +4,43 @@
  */
 import { QTY_TOLERANCE, type DtHolding } from "./holdings.ts";
 
-/** One saved close, as stored in dt_portfolio_prices. */
-export type SavedClose = { symbol: string; as_of: string; close: number };
+/** One saved close, as stored in dt_portfolio_prices. `source` defaults to "api". */
+export type SavedClose = { symbol: string; as_of: string; close: number; source?: string };
 
-export type LatestClose = { date: string; close: number };
+export type LatestClose = { date: string; close: number; source: string };
+
+/** Yahoo chart response (only the fields we read). */
+export type YahooChart = {
+  chart?: {
+    result?: Array<{
+      timestamp?: number[];
+      indicators?: { quote?: Array<{ close?: (number | null)[] }> };
+    }>;
+  };
+};
+
+/**
+ * Daily closes from Yahoo's chart endpoint, on or after `start`. Uses the raw close, not
+ * adjclose: adjclose also adjusts for dividends, so it is not the market price.
+ */
+export function closesFromYahooChart(json: YahooChart | null, symbol: string, start: string): SavedClose[] {
+  const res = json?.chart?.result?.[0];
+  const ts = res?.timestamp ?? [];
+  const cl = res?.indicators?.quote?.[0]?.close ?? [];
+  const out: SavedClose[] = [];
+  ts.forEach((t, i) => {
+    const v = cl[i];
+    if (typeof v !== "number" || !(v > 0)) return;
+    const d = new Date(t * 1000).toISOString().slice(0, 10);
+    if (d >= start) out.push({ symbol: symbol.toUpperCase(), as_of: d, close: v, source: "yahoo" });
+  });
+  return out;
+}
+
+/** Symbols still held that have no price from any source. */
+export function missingPriceSymbols(holdings: DtHolding[]): string[] {
+  return [...new Set(holdings.filter((h) => h.marketPrice === null).map((h) => h.symbol.toUpperCase()))].sort();
+}
 
 /** How long saved prices are reused before the next refresh. */
 export const REFRESH_HOURS = 6;
@@ -35,7 +68,7 @@ export function latestCloses(rows: SavedClose[]): Map<string, LatestClose> {
     if (!Number.isFinite(close) || close <= 0) continue;
     const symbol = String(r.symbol).toUpperCase();
     const prev = out.get(symbol);
-    if (!prev || r.as_of > prev.date) out.set(symbol, { date: r.as_of, close });
+    if (!prev || r.as_of > prev.date) out.set(symbol, { date: r.as_of, close, source: r.source ?? "api" });
   }
   return out;
 }
@@ -44,12 +77,13 @@ export function latestCloses(rows: SavedClose[]): Map<string, LatestClose> {
 export function priceHoldings(holdings: DtHolding[], closes: Map<string, LatestClose>): DtHolding[] {
   return holdings.map((h) => {
     const c = closes.get(h.symbol.toUpperCase());
-    if (!c) return { ...h, marketPrice: null, marketValue: null, priceDate: null };
+    if (!c) return { ...h, marketPrice: null, marketValue: null, priceDate: null, priceSource: null };
     return {
       ...h,
       marketPrice: c.close,
       marketValue: Math.round(h.qty * c.close * 100) / 100,
       priceDate: c.date,
+      priceSource: c.source,
     };
   });
 }

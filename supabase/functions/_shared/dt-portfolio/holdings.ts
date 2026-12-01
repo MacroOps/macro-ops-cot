@@ -51,6 +51,8 @@ export type DtHolding = {
   marketValue: number | null;
   /** ISO date of marketPrice. */
   priceDate: string | null;
+  /** Where marketPrice came from: "api" (Macro Ops API) or "yahoo" (fallback). */
+  priceSource: string | null;
 };
 
 export type DtRebuild = {
@@ -79,6 +81,7 @@ export function rebuildHoldings(book: DtBook): DtRebuild {
       marketPrice: null,
       marketValue: null,
       priceDate: null,
+      priceSource: null,
     });
   }
 
@@ -115,6 +118,7 @@ export function rebuildHoldings(book: DtBook): DtRebuild {
       marketPrice: null,
       marketValue: null,
       priceDate: null,
+      priceSource: null,
     });
   }
 

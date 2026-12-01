@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
 import {
+  closesFromYahooChart,
   failedRefreshStamp,
   KEEP_DAYS,
   latestCloses,
+  missingPriceSymbols,
   priceAsOf,
   priceHoldings,
   pruneBefore,
@@ -27,7 +29,11 @@ const holding = (symbol: string, qty: number): DtHolding => ({
   marketPrice: null,
   marketValue: null,
   priceDate: null,
+  priceSource: null,
 });
+
+// Yahoo bar timestamps (seconds). Trading days are Fri 11/27 and Mon 11/30; Sat 11/28 has a null bar.
+const epoch = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / 1000;
 
 describe("symbolsToPrice", () => {
   it("lists each held symbol once, uppercased and sorted, including a flagged negative one", () => {
@@ -45,9 +51,54 @@ describe("latestCloses", () => {
       { symbol: "XLE", as_of: "2026-11-27", close: Number.NaN },
       { symbol: "XLV", as_of: "2026-11-26", close: 180 },
     ]);
-    expect(m.get("IBB")).toEqual({ date: "2026-11-30", close: 225.5 });
+    expect(m.get("IBB")).toEqual({ date: "2026-11-30", close: 225.5, source: "api" });
     expect(m.has("XLE")).toBe(false);
-    expect(m.get("XLV")).toEqual({ date: "2026-11-26", close: 180 });
+    expect(m.get("XLV")).toEqual({ date: "2026-11-26", close: 180, source: "api" });
+  });
+
+  it("keeps the source of each close, defaulting to api", () => {
+    const m = latestCloses([
+      { symbol: "SPYM", as_of: "2026-11-30", close: 86.15, source: "yahoo" },
+      { symbol: "IBB", as_of: "2026-11-30", close: 225.5 },
+    ]);
+    expect(m.get("SPYM")?.source).toBe("yahoo");
+    expect(m.get("IBB")?.source).toBe("api");
+  });
+});
+
+describe("closesFromYahooChart", () => {
+  const json = {
+    chart: {
+      result: [{
+        timestamp: [epoch(2026, 11, 27), epoch(2026, 11, 28), epoch(2026, 11, 30)],
+        indicators: { quote: [{ close: [84.5, null, 86.15] }] },
+      }],
+    },
+  };
+
+  it("keeps raw closes on or after the start date, tagged yahoo, skipping null bars", () => {
+    expect(closesFromYahooChart(json, "spym", "2026-11-10")).toEqual([
+      { symbol: "SPYM", as_of: "2026-11-27", close: 84.5, source: "yahoo" },
+      { symbol: "SPYM", as_of: "2026-11-30", close: 86.15, source: "yahoo" },
+    ]);
+  });
+
+  it("drops bars before the start date", () => {
+    expect(closesFromYahooChart(json, "SPYM", "2026-11-28")).toEqual([
+      { symbol: "SPYM", as_of: "2026-11-30", close: 86.15, source: "yahoo" },
+    ]);
+  });
+
+  it("returns nothing for an empty or error response", () => {
+    expect(closesFromYahooChart(null, "SPYM", "2026-11-10")).toEqual([]);
+    expect(closesFromYahooChart({ chart: { result: null } }, "SPYM", "2026-11-10")).toEqual([]);
+  });
+});
+
+describe("missingPriceSymbols", () => {
+  it("lists held symbols with no price from any source, once each, sorted", () => {
+    const priced = priceHoldings([holding("IBB", 33)], latestCloses([{ symbol: "IBB", as_of: "2026-11-30", close: 225.5 }]));
+    expect(missingPriceSymbols([...priced, holding("SPYM", 1876), holding("hnge", 40), holding("SPYM", 1)])).toEqual(["HNGE", "SPYM"]);
   });
 });
 
@@ -56,11 +107,11 @@ describe("priceHoldings", () => {
   const out = priceHoldings([holding("IBB", 33), holding("XLE", 165)], closes);
 
   it("values a holding as qty x latest close", () => {
-    expect(out[0]).toMatchObject({ symbol: "IBB", marketPrice: 225.5, marketValue: 7441.5, priceDate: "2026-11-30" });
+    expect(out[0]).toMatchObject({ symbol: "IBB", marketPrice: 225.5, marketValue: 7441.5, priceDate: "2026-11-30", priceSource: "api" });
   });
 
   it("leaves a holding with no saved close as null, so the page shows N/A", () => {
-    expect(out[1]).toMatchObject({ symbol: "XLE", marketPrice: null, marketValue: null, priceDate: null });
+    expect(out[1]).toMatchObject({ symbol: "XLE", marketPrice: null, marketValue: null, priceDate: null, priceSource: null });
   });
 
   it("reports the newest price date, or null when nothing is priced", () => {

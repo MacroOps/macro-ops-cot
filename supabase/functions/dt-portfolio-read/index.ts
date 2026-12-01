@@ -13,6 +13,7 @@ import { refreshPricesIfDue } from "../_shared/dt-portfolio/prices.ts";
 import {
   KEEP_DAYS,
   latestCloses,
+  missingPriceSymbols,
   priceAsOf,
   priceHoldings,
   type SavedClose,
@@ -67,7 +68,7 @@ Deno.serve(async (req) => {
   if (symbols.length) {
     const { data, error } = await sb
       .from("dt_portfolio_prices")
-      .select("symbol,as_of,close")
+      .select("symbol,as_of,close,source")
       .in("symbol", symbols)
       .gte("as_of", windowStart(now, KEEP_DAYS))
       .order("as_of", { ascending: false })
@@ -105,6 +106,8 @@ Deno.serve(async (req) => {
     transactions: book.transactions,
     transactionsAsOf: book.transactions.at(-1)?.date ?? null,
     priceAsOf: priceAsOf(holdings),
+    // Held symbols with no price from any source (their values are N/A and excluded from totals).
+    missingPrices: missingPriceSymbols(holdings),
     pricesStatus,
     sheetFetchedAt: sheets.fetchedAt,
   });
