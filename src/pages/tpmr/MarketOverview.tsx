@@ -119,7 +119,6 @@ export default function MarketOverview() {
       <div className="p-3 grid grid-cols-1 lg:grid-cols-3 gap-3">
         <Panel
           title="House View Cash Level"
-          eyebrow="1A"
           badge={
             dt.data?.metrics?.performance.cashDate ? (
               <span className="text-[9px] text-muted-foreground">{fmtDate(dt.data.metrics.performance.cashDate)}</span>
@@ -192,7 +191,6 @@ export default function MarketOverview() {
 
         <Panel
           title="TCTM Model Summary"
-          eyebrow="1B"
           badge={
             tctm.data?.asOf ? (
               <span className="text-[9px] text-muted-foreground">{formatShortDate(tctm.data.asOf)}</span>
@@ -257,7 +255,7 @@ export default function MarketOverview() {
           )}
         </Panel>
 
-        <Panel title="Systems Overview for the S&P 500" eyebrow="1C">
+        <Panel title="Systems Overview for the S&P 500">
           {isLoading || !spx ? (
             <div className="py-3 text-xs text-muted-foreground">{isLoading ? "Loading…" : "No data"}</div>
           ) : (
@@ -292,7 +290,7 @@ export default function MarketOverview() {
       </div>
 
       <div className="px-3 pb-3">
-        <Panel title="Sector Analysis — All Systems" eyebrow="1D">
+        <Panel title="Sector Analysis — All Systems">
           <div className="overflow-x-auto">
             <table className="w-full text-[11px]">
               <thead className="text-[9px] uppercase tracking-wider text-muted-foreground">
