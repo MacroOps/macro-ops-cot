@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
 import {
+  closesAtCommonDate,
   closesFromYahooChart,
   failedRefreshStamp,
   KEEP_DAYS,
   latestCloses,
   missingPriceSymbols,
+  newYorkDay,
   priceAsOf,
   priceHoldings,
   pruneBefore,
@@ -92,6 +94,57 @@ describe("closesFromYahooChart", () => {
   it("returns nothing for an empty or error response", () => {
     expect(closesFromYahooChart(null, "SPYM", "2026-11-10")).toEqual([]);
     expect(closesFromYahooChart({ chart: { result: null } }, "SPYM", "2026-11-10")).toEqual([]);
+  });
+
+  it("leaves out today's intraday bar when given the New York date", () => {
+    const withToday = {
+      chart: {
+        result: [{
+          timestamp: [epoch(2026, 11, 27), epoch(2026, 11, 30), epoch(2026, 12, 1)],
+          indicators: { quote: [{ close: [84.5, 86.15, 86.67] }] },
+        }],
+      },
+    };
+    expect(closesFromYahooChart(withToday, "SPYM", "2026-11-10", "2026-12-01").map((r) => r.as_of)).toEqual(["2026-11-27", "2026-11-30"]);
+  });
+});
+
+describe("newYorkDay", () => {
+  it("gives the New York calendar date, which is one day behind UTC in the evening", () => {
+    expect(newYorkDay(new Date(Date.UTC(2026, 11, 1, 14, 47)))).toBe("2026-12-01"); // 9:47 AM ET
+    expect(newYorkDay(new Date(Date.UTC(2026, 11, 1, 3, 0)))).toBe("2026-11-30"); // 10 PM ET the day before
+  });
+});
+
+describe("closesAtCommonDate", () => {
+  const rows = [
+    { symbol: "IBB", as_of: "2026-11-30", close: 225 },
+    { symbol: "SPYM", as_of: "2026-11-30", close: 86.15 },
+    { symbol: "SPYM", as_of: "2026-12-01", close: 86.67, source: "yahoo" },
+    { symbol: "HNGE", as_of: "2026-11-30", close: 108.54, source: "yahoo" },
+    { symbol: "HNGE", as_of: "2026-12-01", close: 108.07, source: "yahoo" },
+  ];
+
+  it("values every symbol at the newest date they all share, not each one's own latest", () => {
+    const m = closesAtCommonDate(["IBB", "SPYM", "HNGE"], rows);
+    expect(m.get("IBB")).toEqual({ date: "2026-11-30", close: 225, source: "api" });
+    expect(m.get("SPYM")).toEqual({ date: "2026-11-30", close: 86.15, source: "api" });
+    expect(m.get("HNGE")).toEqual({ date: "2026-11-30", close: 108.54, source: "yahoo" });
+  });
+
+  it("uses the newest shared date once every symbol has a close for it", () => {
+    const m = closesAtCommonDate(["SPYM", "HNGE"], rows);
+    expect(m.get("SPYM")?.date).toBe("2026-12-01");
+    expect(m.get("HNGE")?.date).toBe("2026-12-01");
+  });
+
+  it("falls back to each symbol's own latest when no date is shared", () => {
+    const m = closesAtCommonDate(["IBB", "SPYM"], [
+      { symbol: "IBB", as_of: "2026-11-27", close: 220 },
+      { symbol: "SPYM", as_of: "2026-11-30", close: 86.15 },
+    ]);
+    expect(m.get("IBB")?.date).toBe("2026-11-27");
+    expect(m.get("SPYM")?.date).toBe("2026-11-30");
   });
 });
 

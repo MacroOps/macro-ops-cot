@@ -6,6 +6,7 @@ import { makeThrottle } from "../dual-trend/returns-math.ts";
 import {
   closesFromYahooChart,
   failedRefreshStamp,
+  newYorkDay,
   pruneBefore,
   refreshDue,
   windowStart,
@@ -102,6 +103,8 @@ export async function refreshPricesIfDue(sb: Db, symbols: string[], now = new Da
 
   const start = windowStart(now);
   const end = now.toISOString().slice(0, 10);
+  // Yahoo's bar for today is intraday until the New York close: do not save it as a close.
+  const today = newYorkDay(now);
   const rows: SavedClose[] = [];
   const failed: string[] = [];
   const fromYahoo: string[] = [];
@@ -119,7 +122,7 @@ export async function refreshPricesIfDue(sb: Db, symbols: string[], now = new Da
     }
     // The API has no data for this symbol: try Yahoo.
     try {
-      const y = closesFromYahooChart(await yahooChart(s), s, start);
+      const y = closesFromYahooChart(await yahooChart(s), s, start, today);
       if (y.length) {
         rows.push(...y);
         fromYahoo.push(s);

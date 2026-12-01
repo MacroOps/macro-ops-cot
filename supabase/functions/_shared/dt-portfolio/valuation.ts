@@ -20,10 +20,17 @@ export type YahooChart = {
 };
 
 /**
- * Daily closes from Yahoo's chart endpoint, on or after `start`. Uses the raw close, not
- * adjclose: adjclose also adjusts for dividends, so it is not the market price.
+ * Daily closes from Yahoo's chart endpoint, on or after `start` and before `before` (ISO).
+ * Uses the raw close, not adjclose: adjclose also adjusts for dividends, so it is not the
+ * market price. Pass `before` = today (New York) so an open session's intraday bar is not
+ * saved as a close.
  */
-export function closesFromYahooChart(json: YahooChart | null, symbol: string, start: string): SavedClose[] {
+export function closesFromYahooChart(
+  json: YahooChart | null,
+  symbol: string,
+  start: string,
+  before?: string,
+): SavedClose[] {
   const res = json?.chart?.result?.[0];
   const ts = res?.timestamp ?? [];
   const cl = res?.indicators?.quote?.[0]?.close ?? [];
@@ -32,9 +39,16 @@ export function closesFromYahooChart(json: YahooChart | null, symbol: string, st
     const v = cl[i];
     if (typeof v !== "number" || !(v > 0)) return;
     const d = new Date(t * 1000).toISOString().slice(0, 10);
-    if (d >= start) out.push({ symbol: symbol.toUpperCase(), as_of: d, close: v, source: "yahoo" });
+    if (d < start) return;
+    if (before && d >= before) return;
+    out.push({ symbol: symbol.toUpperCase(), as_of: d, close: v, source: "yahoo" });
   });
   return out;
+}
+
+/** Calendar date (ISO) in New York for an instant. US market dates are New York dates. */
+export function newYorkDay(now: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
 /** Symbols still held that have no price from any source. */
@@ -69,6 +83,38 @@ export function latestCloses(rows: SavedClose[]): Map<string, LatestClose> {
     const symbol = String(r.symbol).toUpperCase();
     const prev = out.get(symbol);
     if (!prev || r.as_of > prev.date) out.set(symbol, { date: r.as_of, close, source: r.source ?? "api" });
+  }
+  return out;
+}
+
+/**
+ * One close per symbol, all at the same date when possible: the newest date on which every
+ * symbol has a close. Otherwise each symbol keeps its own latest (its priceDate then shows
+ * the mix). Without this a symbol with a newer bar would be valued a day ahead of the rest.
+ */
+export function closesAtCommonDate(symbols: string[], rows: SavedClose[]): Map<string, LatestClose> {
+  const wanted = [...new Set(symbols.map((s) => s.toUpperCase()))];
+  const byDate = new Map<string, Map<string, LatestClose>>();
+  for (const r of rows) {
+    const close = Number(r.close);
+    if (!Number.isFinite(close) || close <= 0) continue;
+    const symbol = String(r.symbol).toUpperCase();
+    const day = byDate.get(r.as_of) ?? new Map<string, LatestClose>();
+    day.set(symbol, { date: r.as_of, close, source: r.source ?? "api" });
+    byDate.set(r.as_of, day);
+  }
+  const common = [...byDate.keys()]
+    .sort()
+    .reverse()
+    .find((d) => wanted.length > 0 && wanted.every((s) => byDate.get(d)?.has(s)));
+
+  const latest = latestCloses(rows);
+  const out = new Map<string, LatestClose>();
+  for (const s of wanted) {
+    const at = common ? byDate.get(common)?.get(s) : undefined;
+    const fallback = latest.get(s);
+    if (at) out.set(s, at);
+    else if (fallback) out.set(s, fallback);
   }
   return out;
 }

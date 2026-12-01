@@ -17,8 +17,8 @@ import {
 import { loadDtSheets } from "../_shared/dt-portfolio/sheet.ts";
 import { refreshPricesIfDue } from "../_shared/dt-portfolio/prices.ts";
 import {
+  closesAtCommonDate,
   KEEP_DAYS,
-  latestCloses,
   missingPriceSymbols,
   priceAsOf,
   priceHoldings,
@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  const holdings = priceHoldings(rebuilt.holdings, latestCloses(saved));
+  const holdings = priceHoldings(rebuilt.holdings, closesAtCommonDate(symbols, saved));
 
   if (pricesStatus === "ok" && symbols.length) {
     // Runs after the response is sent; EdgeRuntime is provided by the Supabase runtime.
