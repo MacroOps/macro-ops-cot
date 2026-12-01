@@ -8,7 +8,7 @@ import { DtHoldingsTable } from "@/components/dtPortfolio/DtHoldingsTable";
 import { DtSectorTable, DtTransactionsPanel } from "@/components/dtPortfolio/DtBreakdowns";
 import { useDtPortfolio, type DtPortfolioData } from "@/hooks/useDtPortfolio";
 import { OutsetaEdgeError } from "@/lib/outseta/edge";
-import { fmtDate, fmtPct, fmtUsd, toneClass } from "@/lib/dtPortfolio/format";
+import { fmtDateShort, fmtPct, fmtUsd, toneClass } from "@/lib/dtPortfolio/format";
 import { realizedReturnPct } from "@/lib/dtPortfolio/view";
 import { Eye, EyeOff, RefreshCw, Loader2 } from "lucide-react";
 
@@ -63,7 +63,7 @@ function StatGrid({ data, showAmounts }: { data: DtPortfolioData; showAmounts: b
   return (
     <div className="px-4 py-4 grid grid-cols-2 md:grid-cols-4 gap-2">
       {showAmounts && (
-        <Stat label="Portfolio value" value={fmtUsd(p?.value)} sub={`as of ${fmtDate(p?.asOf)}`} />
+        <Stat label="Portfolio value" value={fmtUsd(p?.value)} sub={`as of ${fmtDateShort(p?.asOf)}`} />
       )}
       <Stat
         label="Return since 12/31/2025"
@@ -80,14 +80,14 @@ function StatGrid({ data, showAmounts }: { data: DtPortfolioData; showAmounts: b
       <Stat
         label="Max drawdown"
         value={fmtPct(p?.maxDrawdownPct)}
-        sub={p?.peakDate && p?.troughDate ? `${fmtDate(p.peakDate)} to ${fmtDate(p.troughDate)}` : undefined}
+        sub={p?.peakDate && p?.troughDate ? `${fmtDateShort(p.peakDate)} to ${fmtDateShort(p.troughDate)}` : undefined}
         tone={toneClass(p?.maxDrawdownPct)}
       />
       <Stat label="Current drawdown" value={fmtPct(p?.currentDrawdownPct)} sub="from the highest value" tone={toneClass(p?.currentDrawdownPct)} />
       <Stat
         label="Cash"
         value={fmtPct(p?.cashPct)}
-        sub={p?.cashDate ? `as of ${fmtDate(p.cashDate)}${showAmounts ? ` · ${fmtUsd(p.cashUsd)}` : ""}` : undefined}
+        sub={p?.cashDate ? `as of ${fmtDateShort(p.cashDate)}${showAmounts ? ` · ${fmtUsd(p.cashUsd)}` : ""}` : undefined}
       />
       {showAmounts ? (
         <Stat
@@ -134,7 +134,7 @@ function DataNotes({ data, showAmounts }: { data: DtPortfolioData; showAmounts: 
       <ul className="divide-y divide-border/60">
         {data.mismatches.map((x, i) => (
           <li key={`${x.date}-${x.symbol}-${i}`} className="px-3 py-2 text-xs text-muted-foreground">
-            {fmtDate(x.date)} · {x.symbol} · {x.action}:{" "}
+            {fmtDateShort(x.date)} · {x.symbol} · {x.action}:{" "}
             {showAmounts
               ? x.kind === "split"
                 ? `share count changed from ${x.expectedQty} to ${x.sheetQty} (split). The sheet's count is used.`
@@ -178,7 +178,7 @@ export default function TpDeanPortfolio() {
         title="Dual Trend Portfolio"
         description={
           data
-            ? `Positions reflect transactions through ${fmtDate(data.transactionsAsOf)}. Value and S&P 500 TR are through ${fmtDate(data.seriesAsOf)}.`
+            ? `Positions reflect transactions through ${fmtDateShort(data.transactionsAsOf)}. Value and S&P 500 TR are through ${fmtDateShort(data.seriesAsOf)}.`
             : undefined
         }
         actions={

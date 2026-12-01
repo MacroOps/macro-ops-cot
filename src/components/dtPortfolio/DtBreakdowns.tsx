@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { DtTransaction } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 import type { DtSectorRow } from "../../../supabase/functions/_shared/dt-portfolio/metrics";
-import { fmtDate, fmtNum, fmtPct, fmtUsd, toneClass } from "@/lib/dtPortfolio/format";
+import { fmtDateShort, fmtNum, fmtPct, fmtUsd, toneClass } from "@/lib/dtPortfolio/format";
 
 /**
  * Sector mix of the priced holdings. Shares are of the priced total, not of the whole portfolio.
@@ -71,7 +71,7 @@ export function DtTransactionsPanel({
           <span className="hud-label">Transactions</span>
         </span>
         <span className="text-[10px] text-muted-foreground">
-          {transactions.length} · through {fmtDate(asOf)}
+          {transactions.length} · through {fmtDateShort(asOf)}
         </span>
       </CollapsibleTrigger>
       <CollapsibleContent>
@@ -88,7 +88,7 @@ export function DtTransactionsPanel({
             </div>
             {rows.map((t, i) => (
               <div key={`${t.date}-${t.symbol}-${i}`} className={`${cols} py-1.5 border-b border-border/60 text-xs`}>
-                <div className="tabular-nums">{fmtDate(t.date)}</div>
+                <div className="tabular-nums">{fmtDateShort(t.date)}</div>
                 <div className="text-muted-foreground truncate">{t.action}</div>
                 <div className="font-semibold text-surface-foreground">{t.symbol}</div>
                 {showAmounts && <div className="tabular-nums text-right">{fmtNum(t.qty, 4)}</div>}

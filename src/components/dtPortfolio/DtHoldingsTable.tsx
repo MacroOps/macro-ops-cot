@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
-import { fmtDate, fmtNum, fmtPct, fmtUsd, toneClass } from "@/lib/dtPortfolio/format";
+import { fmtDateShort, fmtNum, fmtPct, fmtUsd, toneClass } from "@/lib/dtPortfolio/format";
 import { holdingWeights, sortHoldings } from "@/lib/dtPortfolio/view";
 
 const COLS =
@@ -52,7 +52,7 @@ export function DtHoldingsTable({ holdings, showAmounts }: { holdings: DtHolding
                     {fmtUsd(h.marketPrice)}
                     {h.priceDate && (
                       <div className="text-[9px] text-muted-foreground">
-                        {fmtDate(h.priceDate)}{h.priceSource === "yahoo" ? " · Yahoo" : ""}
+                        {fmtDateShort(h.priceDate)}{h.priceSource === "yahoo" ? " · Yahoo" : ""}
                       </div>
                     )}
                   </div>

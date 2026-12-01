@@ -25,6 +25,12 @@ export function fmtDate(iso: string | null | undefined): string {
   return m ? `${m[2]}/${m[3]}/${m[1]}` : NA;
 }
 
+/** "2026-11-20" -> "11/20/26" (two-digit year, used on the DT Portfolio page). Anything else -> N/A. */
+export function fmtDateShort(iso: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? "");
+  return m ? `${m[2]}/${m[3]}/${m[1].slice(2)}` : NA;
+}
+
 /** Sign tone for gains and returns: green up, red down, muted when missing or zero. */
 export function toneClass(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n) || n === 0) return "text-muted-foreground";

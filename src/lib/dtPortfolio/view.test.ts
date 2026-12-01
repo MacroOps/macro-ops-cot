@@ -29,7 +29,7 @@ describe("cashPoints", () => {
   it("keeps only days that have a cash % and labels them", () => {
     const pts = cashPoints([dayCash("2026-01-02", 17.8), dayCash("2026-01-05", null), dayCash("2026-01-06", 17.6)]);
     expect(pts.map((p) => p.date)).toEqual(["2026-01-02", "2026-01-06"]);
-    expect(pts[0]).toEqual({ date: "2026-01-02", label: "01/02/2026", cashPct: 17.8 });
+    expect(pts[0]).toEqual({ date: "2026-01-02", label: "01/02/26", cashPct: 17.8 });
   });
 });
 
@@ -48,7 +48,7 @@ describe("rebaseSeries", () => {
     ];
     const pts = rebaseSeries(series);
     expect(pts.map((p) => p.date)).toEqual(["2025-12-31", "2026-01-05"]);
-    expect(pts[0]).toMatchObject({ label: "12/31/2025", portfolio: 100, spx: 100 });
+    expect(pts[0]).toMatchObject({ label: "12/31/25", portfolio: 100, spx: 100 });
     expect(pts[1]).toMatchObject({ portfolio: 125, spx: null });
   });
 

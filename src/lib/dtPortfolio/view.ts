@@ -1,7 +1,7 @@
 // View helpers for DT Portfolio: rebasing the chart series and ordering the positions table.
 import type { DtDay, DtTransaction } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
-import { fmtDate } from "./format";
+import { fmtDateShort } from "./format";
 
 export type RebasedPoint = { date: string; label: string; portfolio: number | null; spx: number | null };
 
@@ -13,7 +13,7 @@ export function rebaseSeries(series: DtDay[]): RebasedPoint[] {
     .filter((d) => d.value !== null)
     .map((d) => ({
       date: d.date,
-      label: fmtDate(d.date),
+      label: fmtDateShort(d.date),
       portfolio: first && d.value !== null ? (d.value / first) * 100 : null,
       spx: spx0 && d.spxTr !== null ? (d.spxTr / spx0) * 100 : null,
     }));
@@ -36,7 +36,7 @@ export type CashPoint = { date: string; label: string; cashPct: number };
 export function cashPoints(series: DtDay[]): CashPoint[] {
   return series
     .filter((d): d is DtDay & { cashPct: number } => d.cashPct !== null)
-    .map((d) => ({ date: d.date, label: fmtDate(d.date), cashPct: d.cashPct }));
+    .map((d) => ({ date: d.date, label: fmtDateShort(d.date), cashPct: d.cashPct }));
 }
 
 /**
