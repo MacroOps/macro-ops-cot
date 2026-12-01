@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { DtDay } from "../../../supabase/functions/_shared/dt-portfolio/parse";
+import type { DtDay, DtTransaction } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
-import { cashPoints, cashZone, rebaseSeries, sortHoldings } from "./view";
+import { cashPoints, cashZone, holdingWeights, realizedReturnPct, rebaseSeries, sortHoldings } from "./view";
 
 describe("cashZone", () => {
   it("puts exactly 20 in BULLISH and exactly 50 in BEARISH", () => {
@@ -54,6 +54,43 @@ describe("rebaseSeries", () => {
 
   it("returns nothing for an empty series", () => {
     expect(rebaseSeries([])).toEqual([]);
+  });
+});
+
+describe("holdingWeights", () => {
+  it("gives each priced holding its share of the priced total, and leaves unpriced ones out", () => {
+    const w = holdingWeights([holding("XLE", 5000), holding("IBB", 3000), holding("SPYM", null, 120000)]);
+    expect(w.get("XLE")).toBeCloseTo(62.5);
+    expect(w.get("IBB")).toBeCloseTo(37.5);
+    expect(w.has("SPYM")).toBe(false);
+  });
+
+  it("is empty when nothing is priced", () => {
+    expect(holdingWeights([holding("SPYM", null, 120000)]).size).toBe(0);
+  });
+});
+
+const txn = (action: DtTransaction["action"], amount: number | null, realizedUsd: number | null): DtTransaction => ({
+  date: "2026-01-09", action, symbol: "STX", description: "", category: "", sector: "", qty: 0, qtyHeld: null,
+  price: null, amount, costBasis: null, avgCost: null, realizedUsd, realizedPct: null,
+});
+
+describe("realizedReturnPct", () => {
+  it("is realized gain over the cost of the shares sold (proceeds minus gain)", () => {
+    // Sale 1: cost 1,000, gain 100. Sale 2: cost 600, gain 0. 100 / 1,600 = 6.25%.
+    expect(realizedReturnPct([txn("Sale", 1100, 100), txn("Sale", 600, 0)])).toBeCloseTo(6.25);
+  });
+
+  it("matches the sheet's per-sale figure (STX: 2,159.95 gain on 1,502.80 cost = 143.73%)", () => {
+    expect(realizedReturnPct([txn("Sale", 3662.75, 2159.95)])).toBeCloseTo(143.73, 2);
+  });
+
+  it("ignores purchases and sales without a realized figure", () => {
+    expect(realizedReturnPct([txn("Purchase", -8140, null), txn("Sale", 500, null), txn("Sale", 1100, 100)])).toBeCloseTo(10);
+  });
+
+  it("is null when there are no measurable sales", () => {
+    expect(realizedReturnPct([txn("Purchase", -8140, null)])).toBeNull();
   });
 });
 

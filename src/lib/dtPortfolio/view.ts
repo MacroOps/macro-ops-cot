@@ -1,5 +1,5 @@
 // View helpers for DT Portfolio: rebasing the chart series and ordering the positions table.
-import type { DtDay } from "../../../supabase/functions/_shared/dt-portfolio/parse";
+import type { DtDay, DtTransaction } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
 import { fmtDate } from "./format";
 
@@ -37,6 +37,32 @@ export function cashPoints(series: DtDay[]): CashPoint[] {
   return series
     .filter((d): d is DtDay & { cashPct: number } => d.cashPct !== null)
     .map((d) => ({ date: d.date, label: fmtDate(d.date), cashPct: d.cashPct }));
+}
+
+/**
+ * Each priced holding's share of the priced holdings' total value, in percent (sums to 100).
+ * Unpriced holdings are not in the map. Used when dollar amounts are hidden.
+ */
+export function holdingWeights(holdings: DtHolding[]): Map<string, number> {
+  const priced = holdings.filter((h): h is DtHolding & { marketValue: number } => h.marketValue !== null);
+  const total = priced.reduce((s, h) => s + h.marketValue, 0);
+  return new Map(priced.map((h) => [h.symbol, total > 0 ? (h.marketValue / total) * 100 : 0]));
+}
+
+/**
+ * Realized return on the shares sold, in percent. For each sale the cost of the shares sold is
+ * proceeds minus realized gain (the sheet's realized % is realized / that cost). Sales with no
+ * realized figure are left out. Null when there is nothing to measure.
+ */
+export function realizedReturnPct(transactions: DtTransaction[]): number | null {
+  let gain = 0;
+  let cost = 0;
+  for (const t of transactions) {
+    if (t.action !== "Sale" || t.realizedUsd === null || t.amount === null) continue;
+    gain += t.realizedUsd;
+    cost += t.amount - t.realizedUsd;
+  }
+  return cost > 0 ? (gain / cost) * 100 : null;
 }
 
 /** Priced holdings by value (largest first), then unpriced ones by cost. */
