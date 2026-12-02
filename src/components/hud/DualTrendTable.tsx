@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SignalBadge } from "@/components/hud/SignalBadge";
 import { cn } from "@/lib/utils";
+import { fmtDateShort } from "@/lib/dtPortfolio/format";
 import type { DualTrendSection } from "@/lib/dualTrend/config";
 import type { DtHorizon, DtSignal, DualTrendRow } from "@/lib/dualTrend/build";
 import { useDualTrendReturns, useDualTrendUniverse } from "@/hooks/useDualTrendUniverse";
@@ -89,14 +90,14 @@ function Row({ r, loading }: { r: View; loading: boolean }) {
       <td className={n}><Level v={r.lt.trend} /></td>
       <td className={n}><Level v={r.lt.relative} /></td>
       <td className={c}><SignalBadge value={badge(r.lt.signal)} /></td>
-      <td className={cn(c, "tabular-nums whitespace-nowrap")}>{r.lt.start || "—"}</td>
+      <td className={cn(c, "tabular-nums whitespace-nowrap")}>{r.lt.start ? fmtDateShort(r.lt.start) : "—"}</td>
       <td className={cn(n, "tabular-nums")}>{r.lt.days ?? "—"}</td>
       <td className={n}><Pct v={r.ltR?.ret} loading={loading} /></td>
       <td className={n}><Pct v={r.ltR?.net} loading={loading} /></td>
       <td className={cn(n, "border-l border-border/50")}><Level v={r.st.trend} /></td>
       <td className={n}><Level v={r.st.relative} /></td>
       <td className={c}><SignalBadge value={badge(r.st.signal)} /></td>
-      <td className={cn(c, "tabular-nums whitespace-nowrap")}>{r.st.start || "—"}</td>
+      <td className={cn(c, "tabular-nums whitespace-nowrap")}>{r.st.start ? fmtDateShort(r.st.start) : "—"}</td>
       <td className={cn(n, "tabular-nums")}>{r.st.days ?? "—"}</td>
       <td className={n}><Pct v={r.stR?.ret} loading={loading} /></td>
       <td className={n}><Pct v={r.stR?.net} loading={loading} /></td>
@@ -154,7 +155,7 @@ export function DualTrendTable({ section }: { section: DualTrendSection }) {
       <div className="px-3 py-2 border-b border-border flex flex-wrap items-center justify-between gap-2">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-surface-foreground">
           {isList ? "Members" : "Constituents"} · {rows.length}
-          {data?.asOf && <span className="ml-2 font-normal text-muted-foreground">as of {data.asOf}</span>}
+          {data?.asOf && <span className="ml-2 font-normal text-muted-foreground">as of {fmtDateShort(data.asOf)}</span>}
           {rows.length > 0 && (
             <span className="ml-2 font-normal text-muted-foreground">
               LT bullish {Math.round((bullLT / rows.length) * 100)}% · ST bullish {Math.round((bullST / rows.length) * 100)}%
@@ -162,7 +163,7 @@ export function DualTrendTable({ section }: { section: DualTrendSection }) {
           )}
           {returns.loading && <span className="ml-2 font-normal text-muted-foreground">· loading returns…</span>}
           {!returns.loading && returns.asOf && (
-            <span className="ml-2 font-normal text-muted-foreground">· returns as of {returns.asOf}</span>
+            <span className="ml-2 font-normal text-muted-foreground">· returns as of {fmtDateShort(returns.asOf)}</span>
           )}
         </div>
         <div className="flex items-center gap-2">
