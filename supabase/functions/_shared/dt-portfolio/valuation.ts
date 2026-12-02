@@ -153,6 +153,17 @@ export function refreshDue(lastRefreshAt: string | null | undefined, now: Date):
   return now.getTime() - t >= REFRESH_HOURS * 3_600_000;
 }
 
+/**
+ * Shorter wait used when some held symbol has no saved close yet (e.g. a buy added to the
+ * sheet after the last refresh), so the new position gets a price without waiting 6 hours.
+ */
+export function unpricedRefreshDue(lastRefreshAt: string | null | undefined, now: Date): boolean {
+  if (!lastRefreshAt) return true;
+  const t = Date.parse(lastRefreshAt);
+  if (!Number.isFinite(t)) return true;
+  return now.getTime() - t >= RETRY_MINUTES * 60_000;
+}
+
 /** Timestamp to store after a failed refresh so the next try comes due in RETRY_MINUTES. */
 export function failedRefreshStamp(now: Date): string {
   return new Date(now.getTime() - (REFRESH_HOURS * 60 - RETRY_MINUTES) * 60_000).toISOString();

@@ -91,7 +91,9 @@ Deno.serve(async (req) => {
 
   if (pricesStatus === "ok" && symbols.length) {
     // Runs after the response is sent; EdgeRuntime is provided by the Supabase runtime.
-    const refresh = refreshPricesIfDue(sb, symbols, now)
+    const savedSymbols = new Set(saved.map((c) => c.symbol.toUpperCase()));
+    const hasUnpriced = symbols.some((s) => !savedSymbols.has(s.toUpperCase()));
+    const refresh = refreshPricesIfDue(sb, symbols, now, hasUnpriced)
       .then((r: string) => console.log("[dt-portfolio] prices:", r))
       .catch((e: unknown) => console.error("[dt-portfolio] prices failed", String(e)));
     (globalThis as unknown as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(refresh);

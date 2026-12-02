@@ -15,6 +15,7 @@ import {
   refreshDue,
   RETRY_MINUTES,
   symbolsToPrice,
+  unpricedRefreshDue,
   windowStart,
 } from "../../../supabase/functions/_shared/dt-portfolio/valuation";
 
@@ -192,6 +193,16 @@ describe("refresh timing", () => {
     expect(refreshDue(stamp, later(RETRY_MINUTES - 1))).toBe(false);
     expect(refreshDue(stamp, later(RETRY_MINUTES))).toBe(true);
     expect(REFRESH_HOURS).toBe(6);
+  });
+
+  it("refreshes after the retry delay when a held symbol has no saved price yet", () => {
+    const last = "2026-11-30T14:30:00Z"; // 5.5 h before now
+    const later = (min: number) => new Date(now.getTime() + min * 60_000);
+    expect(refreshDue(last, now)).toBe(false); // the normal 6 h wait has not passed
+    expect(unpricedRefreshDue(last, now)).toBe(true);
+    expect(unpricedRefreshDue(now.toISOString(), later(RETRY_MINUTES - 1))).toBe(false);
+    expect(unpricedRefreshDue(now.toISOString(), later(RETRY_MINUTES))).toBe(true);
+    expect(unpricedRefreshDue(null, now)).toBe(true);
   });
 });
 

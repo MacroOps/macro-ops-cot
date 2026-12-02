@@ -9,6 +9,7 @@ import {
   newYorkDay,
   pruneBefore,
   refreshDue,
+  unpricedRefreshDue,
   windowStart,
   type SavedClose,
   type YahooChart,
@@ -84,13 +85,16 @@ async function yahooChart(symbol: string): Promise<YahooChart> {
  * singleton state row, so concurrent page loads start at most one refresh.
  * Returns what happened; never throws (callers run it in the background).
  */
-export async function refreshPricesIfDue(sb: Db, symbols: string[], now = new Date()): Promise<string> {
+export async function refreshPricesIfDue(sb: Db, symbols: string[], now = new Date(), hasUnpriced = false): Promise<string> {
   if (!symbols.length) return "no_symbols";
   if (!BASE || !KEY) return "api_not_configured";
 
   const { data: state, error: readErr } = await sb.from("dt_portfolio_price_state").select("last_refresh_at").eq("id", 1).maybeSingle();
   if (readErr) return `state_unreadable: ${readErr.message}`;
-  if (!refreshDue(state?.last_refresh_at, now)) return "fresh";
+  const due = hasUnpriced
+    ? unpricedRefreshDue(state?.last_refresh_at, now)
+    : refreshDue(state?.last_refresh_at, now);
+  if (!due) return "fresh";
 
   // Claim: only the request whose UPDATE still sees the old stamp gets to refresh.
   const claim = sb.from("dt_portfolio_price_state").update({ last_refresh_at: now.toISOString(), last_error: null }).eq("id", 1);
