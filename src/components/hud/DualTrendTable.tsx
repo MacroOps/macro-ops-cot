@@ -1,10 +1,10 @@
 // Shared Dual Trend constituent table used by every Dual Trend section.
 import { useMemo, useState } from "react";
-import { ChevronDown, Download, Search } from "lucide-react";
+import { Download, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LevelBar, SignalBadge } from "@/components/hud/SignalBadge";
+import { SignalBadge } from "@/components/hud/SignalBadge";
 import { cn } from "@/lib/utils";
 import type { DualTrendSection } from "@/lib/dualTrend/config";
 import type { DtHorizon, DtSignal, DualTrendRow } from "@/lib/dualTrend/build";
@@ -13,8 +13,8 @@ import type { Ret } from "@/lib/dualTrend/returns";
 
 type SortKey =
   | "symbol" | "name" | "group" | "subGroup"
-  | "ltTrend" | "ltRelative" | "ltSignal" | "ltDays" | "ltRet" | "ltNet"
-  | "stTrend" | "stRelative" | "stSignal" | "stDays" | "stRet" | "stNet";
+  | "ltTrend" | "ltRelative" | "ltSignal" | "ltStart" | "ltDays" | "ltRet" | "ltNet"
+  | "stTrend" | "stRelative" | "stSignal" | "stStart" | "stDays" | "stRet" | "stNet";
 
 type View = DualTrendRow & { ltR?: Ret; stR?: Ret };
 
@@ -29,6 +29,8 @@ function sortValue(r: View, k: SortKey): number | string | null {
     case "ltRelative": return r.lt.relative;
     case "ltSignal": return SIGNAL_RANK[r.lt.signal];
     case "stSignal": return SIGNAL_RANK[r.st.signal];
+    case "ltStart": return r.lt.start || null;
+    case "stStart": return r.st.start || null;
     case "ltDays": return r.lt.days;
     case "ltRet": return r.ltR?.ret ?? null;
     case "ltNet": return r.ltR?.net ?? null;
@@ -73,74 +75,32 @@ function Pct({ v, loading }: { v: number | null | undefined; loading: boolean })
 }
 
 const Level = ({ v }: { v: number | null }) =>
-  v === null ? <span className="text-muted-foreground">—</span> : <LevelBar value={v} />;
-
-function DetailPanel({ label, accent, h, r, loading }: {
-  label: string; accent: string; h: DtHorizon; r?: Ret; loading: boolean;
-}) {
-  const tone = h.signal === "Bullish" ? "border-success bg-success/5" : h.signal === "Bearish" ? "border-destructive bg-destructive/5" : "border-border bg-muted/20";
-  const toneText = h.signal === "Bullish" ? "text-success" : h.signal === "Bearish" ? "text-destructive" : "text-muted-foreground";
-  return (
-    <div className={cn("rounded-sm border bg-card", accent)}>
-      <div className="px-3 py-2 border-b border-border text-[11px] font-semibold uppercase tracking-wider text-center text-surface-foreground">
-        {label} Dual Trend System
-      </div>
-      <div className="p-3 space-y-2 text-xs">
-        <div className="flex items-center justify-between"><span className="text-muted-foreground">Trend Level</span><span className="tabular-nums">{h.trend ?? "—"}</span></div>
-        <div className="flex items-center justify-between"><span className="text-muted-foreground">Relative Level</span><span className="tabular-nums">{h.relative ?? "—"}</span></div>
-        <div className="flex items-center justify-between"><span className="text-muted-foreground">Signal</span><SignalBadge value={badge(h.signal)} /></div>
-        <div className={cn("rounded-sm border-l-2 p-2 space-y-1.5", tone)}>
-          <div className={cn("text-[10px] font-semibold uppercase tracking-wider text-center", toneText)}>{h.signal} Signal</div>
-          <div className="flex items-center justify-between"><span className="text-muted-foreground">Days in Signal</span><span className="tabular-nums">{h.days ?? "—"}</span></div>
-          <div className="flex items-center justify-between"><span className="text-muted-foreground">Signal Date</span><span className="tabular-nums">{h.start || "—"}</span></div>
-          <div className="flex items-center justify-between"><span className="text-muted-foreground">Return</span><Pct v={r?.ret} loading={loading} /></div>
-          <div className="flex items-center justify-between"><span className="text-muted-foreground">Net Return</span><Pct v={r?.net} loading={loading} /></div>
-        </div>
-      </div>
-    </div>
-  );
-}
+  v === null ? <span className="text-muted-foreground">—</span> : <span className="tabular-nums">{Math.round(v)}</span>;
 
 function Row({ r, loading }: { r: View; loading: boolean }) {
-  const [open, setOpen] = useState(false);
+  const c = "px-1.5 py-1.5";
+  const n = "px-1.5 py-1.5 text-right";
   return (
-    <>
-      <tr
-        className={cn("border-t border-border/50 cursor-pointer hover:bg-muted/30", open && "bg-muted/40")}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <td className="py-1.5 pl-2"><ChevronDown className={cn("h-3 w-3 transition-transform", open && "rotate-180")} /></td>
-        <td className="py-1.5 font-medium">{r.symbol}</td>
-        <td className="py-1.5 truncate max-w-[180px]">{r.name || "—"}</td>
-        <td className="py-1.5 text-[10px] text-muted-foreground whitespace-nowrap">{r.group || "—"}</td>
-        <td className="py-1.5 text-[10px] text-muted-foreground truncate max-w-[160px]">{r.subGroup || "—"}</td>
-        <td className="py-1.5"><Level v={r.lt.trend} /></td>
-        <td className="py-1.5"><Level v={r.lt.relative} /></td>
-        <td className="py-1.5"><SignalBadge value={badge(r.lt.signal)} /></td>
-        <td className="py-1.5 text-right tabular-nums">{r.lt.days ?? "—"}</td>
-        <td className="py-1.5 text-right"><Pct v={r.ltR?.ret} loading={loading} /></td>
-        <td className="py-1.5 text-right"><Pct v={r.ltR?.net} loading={loading} /></td>
-        <td className="py-1.5 pl-3"><Level v={r.st.trend} /></td>
-        <td className="py-1.5"><Level v={r.st.relative} /></td>
-        <td className="py-1.5"><SignalBadge value={badge(r.st.signal)} /></td>
-        <td className="py-1.5 text-right tabular-nums">{r.st.days ?? "—"}</td>
-        <td className="py-1.5 text-right"><Pct v={r.stR?.ret} loading={loading} /></td>
-        <td className="py-1.5 text-right pr-2"><Pct v={r.stR?.net} loading={loading} /></td>
-      </tr>
-      {open && (
-        <tr className="bg-muted/20 border-t border-border/50">
-          <td colSpan={17} className="p-3">
-            <div className="text-[11px] font-semibold mb-2">
-              {r.symbol}{r.name && <> · <span className="text-muted-foreground font-normal">{r.name}</span></>}
-            </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-              <DetailPanel label="Short-Term" accent="border-t-2 border-t-warning" h={r.st} r={r.stR} loading={loading} />
-              <DetailPanel label="Long-Term" accent="border-t-2 border-t-primary" h={r.lt} r={r.ltR} loading={loading} />
-            </div>
-          </td>
-        </tr>
-      )}
-    </>
+    <tr className="border-t border-border/50 hover:bg-muted/30">
+      <td className={cn(c, "font-medium")}>{r.symbol}</td>
+      <td className={cn(c, "max-w-[160px] min-[1800px]:max-w-[260px] truncate")} title={r.name}>{r.name || "—"}</td>
+      <td className={cn(c, "text-[10px] text-muted-foreground whitespace-nowrap")}>{r.group || "—"}</td>
+      <td className={cn(c, "max-w-[180px] min-[1800px]:max-w-[320px] truncate text-[10px] text-muted-foreground")} title={r.subGroup}>{r.subGroup || "—"}</td>
+      <td className={n}><Level v={r.lt.trend} /></td>
+      <td className={n}><Level v={r.lt.relative} /></td>
+      <td className={c}><SignalBadge value={badge(r.lt.signal)} /></td>
+      <td className={cn(c, "tabular-nums whitespace-nowrap")}>{r.lt.start || "—"}</td>
+      <td className={cn(n, "tabular-nums")}>{r.lt.days ?? "—"}</td>
+      <td className={n}><Pct v={r.ltR?.ret} loading={loading} /></td>
+      <td className={n}><Pct v={r.ltR?.net} loading={loading} /></td>
+      <td className={cn(n, "border-l border-border/50")}><Level v={r.st.trend} /></td>
+      <td className={n}><Level v={r.st.relative} /></td>
+      <td className={c}><SignalBadge value={badge(r.st.signal)} /></td>
+      <td className={cn(c, "tabular-nums whitespace-nowrap")}>{r.st.start || "—"}</td>
+      <td className={cn(n, "tabular-nums")}>{r.st.days ?? "—"}</td>
+      <td className={n}><Pct v={r.stR?.ret} loading={loading} /></td>
+      <td className={n}><Pct v={r.stR?.net} loading={loading} /></td>
+    </tr>
   );
 }
 
@@ -182,7 +142,7 @@ export function DualTrendTable({ section }: { section: DualTrendSection }) {
 
   const th = (label: string, key: SortKey, align: "left" | "right" = "left", extra = "") => (
     <th
-      className={cn("py-1 font-medium cursor-pointer select-none whitespace-nowrap", align === "right" ? "text-right" : "text-left", extra)}
+      className={cn("px-1.5 py-1 font-medium cursor-pointer select-none whitespace-nowrap", align === "right" ? "text-right" : "text-left", extra)}
       onClick={() => setSort((s) => ({ key, dir: s.key === key && s.dir === "asc" ? "desc" : "asc" }))}
     >
       {label}{sort.key === key ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
@@ -236,26 +196,27 @@ export function DualTrendTable({ section }: { section: DualTrendSection }) {
 
       {!isLoading && !error && (
         <div className="overflow-x-auto max-h-[70vh]">
-          <table className="w-full text-xs min-w-[1400px]">
+          <table className="w-full text-xs min-w-[1240px]">
             <thead className="text-[9px] uppercase tracking-wider text-muted-foreground sticky top-0 bg-card z-10">
               <tr className="border-b border-border">
-                <th className="w-6"></th>
                 {th("Symbol", "symbol")}
                 {th("Name", "name")}
                 {th(groupLabel, "group")}
                 {th(subLabel, "subGroup")}
-                {th("LT Trend", "ltTrend")}
-                {th("LT Relative", "ltRelative")}
+                {th("LT Trend", "ltTrend", "right")}
+                {th("LT Relative", "ltRelative", "right")}
                 {th("LT Signal", "ltSignal")}
+                {th("LT Signal Date", "ltStart")}
                 {th("LT Days", "ltDays", "right")}
                 {th("LT Return", "ltRet", "right")}
                 {th("LT Net", "ltNet", "right")}
-                {th("ST Trend", "stTrend", "left", "pl-3")}
-                {th("ST Relative", "stRelative")}
+                {th("ST Trend", "stTrend", "right", "border-l border-border/50")}
+                {th("ST Relative", "stRelative", "right")}
                 {th("ST Signal", "stSignal")}
+                {th("ST Signal Date", "stStart")}
                 {th("ST Days", "stDays", "right")}
                 {th("ST Return", "stRet", "right")}
-                {th("ST Net", "stNet", "right", "pr-2")}
+                {th("ST Net", "stNet", "right")}
               </tr>
             </thead>
             <tbody>
