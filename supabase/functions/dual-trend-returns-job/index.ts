@@ -6,7 +6,8 @@
 //               The day is marked "full" (shown on pages) only when every symbol has been processed.
 //               A price lookup that keeps failing is skipped (no row saved, so pages keep the last
 //               valid return), listed in dual_trend_return_runs.failed_symbols, and never blocks the day.
-// POST {action:"tick"}  -> (cron) start today's run if new data, or resume a stalled one.
+// POST {action:"tick"}  -> (cron, 10:00/12:00/14:00/16:00 UTC) start today's run if new data, resume a stalled one,
+//                          or do nothing when the day is already complete or a run is in progress.
 // POST {action:"chunk"} -> process the next CHUNK symbols, then call itself until done.
 // Throttled to PER_MINUTE requests/min (the API's 100/min is shared with the app).
 import { createClient } from "npm:@supabase/supabase-js@2";

@@ -43,3 +43,7 @@
 - [x] Redeploy the job
 - [ ] Check the first daily run on the new job (10:00 UTC Dec 9): day turns full after returns, failed list reviewed — waits on that run
 - [ ] Names and sub-industries from the feed — waits on the Macro Ops API carrying them (not started, fixed lists untouched)
+
+## Dual Trend extra daily checks (Dec 8)
+- [x] Scheduled checks added at 14:00 and 16:00 UTC (same tick as 10:00 and 12:00)
+- [ ] Confirm the first 14:00 and 16:00 UTC checks answered "already done" or resumed a stalled run — waits on those runs (Dec 9)
