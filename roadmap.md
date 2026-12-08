@@ -42,8 +42,17 @@
 - [x] Failed price lookups: retry, skip without saving an empty row, never block the day, record on the run
 - [x] Redeploy the job
 - [ ] Check the first daily run on the new job (10:00 UTC Dec 9): day turns full after returns, failed list reviewed — waits on that run
-- [ ] Names and sub-industries from the feed — waits on the Macro Ops API carrying them (not started, fixed lists untouched)
 
 ## Dual Trend extra daily checks (Dec 8)
 - [x] Scheduled checks added at 14:00 and 16:00 UTC (same tick as 10:00 and 12:00)
 - [ ] Confirm the first 14:00 and 16:00 UTC checks answered "already done" or resumed a stalled run — waits on those runs (Dec 9)
+
+## Dual Trend names and sub-industries, temporary lookup (Dec 8)
+- [x] Reference record per symbol + run fields for missing / mismatch / source error
+- [x] One-time load of today's values from the fixed lists (1,483 symbols, unchanged)
+- [x] Daily job: Wikipedia lists (name, sub-industry) + SEC list (name only), fill blanks only, never block the job
+- [x] Page shows saved values first, fixed lists second
+- [x] Tests for the fill rules
+- [x] Ran once for the 12/07 close: 24 of 24 names, 18 of 24 sub-industries saved
+- [ ] Check the first daily run with the lookup (10:00 UTC Dec 9): names carried to the new close, missing and mismatch lists recorded — waits on that run
+- [ ] Replace the lookup with the Macro Ops API fields — waits on the API providing name and sub-industry

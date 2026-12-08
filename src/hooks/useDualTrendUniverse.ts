@@ -29,7 +29,9 @@ async function fetchMembers(index: IndexCode): Promise<DualTrendData> {
   const asOf = await savedAsOf();
   if (!asOf) return { asOf, rows: [] };
   const [members, sectors, maps] = await Promise.all([readMembers(asOf, [index]), sectorMap(asOf, index), readSignals(asOf)]);
-  return { asOf, rows: buildMemberRows(members.map((m) => m.symbol.toUpperCase()), maps, sectors, index === "SPX" ? SPX_UNIVERSE : MIDSML_UNIVERSE) };
+  // Saved name / sub-industry first; the fixed lists only cover a symbol with nothing saved.
+  const saved = new Map(members.map((m) => [m.symbol.toUpperCase(), { name: m.name, subGroup: m.sub_group }]));
+  return { asOf, rows: buildMemberRows(members.map((m) => m.symbol.toUpperCase()), maps, sectors, index === "SPX" ? SPX_UNIVERSE : MIDSML_UNIVERSE, saved) };
 }
 
 async function fetchLists(lists: { id: string; category: string }[]): Promise<DualTrendData> {

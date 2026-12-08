@@ -155,6 +155,13 @@
       "when": 1796768946756,
       "tag": "0021_dual_trend_failed_symbols",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796772118575,
+      "tag": "0022_dual_trend_symbol_meta",
+      "breakpoints": true
     }
   ]
 }

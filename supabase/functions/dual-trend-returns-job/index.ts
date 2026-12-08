@@ -8,6 +8,11 @@
 //               valid return), listed in dual_trend_return_runs.failed_symbols, and never blocks the day.
 // POST {action:"tick"}  -> (cron, 10:00/12:00/14:00/16:00 UTC) start today's run if new data, resume a stalled one,
 //                          or do nothing when the day is already complete or a run is in progress.
+//   names    -> (inside members, TEMPORARY until the API carries them) index members with no saved name or
+//               sub-industry are looked up in the Wikipedia index lists (name + sub-industry) and the SEC
+//               company list (name only). Fills blanks only, never overwrites, never blocks this job;
+//               still-missing symbols, sector mismatches and source errors are saved on the run.
+// POST {action:"meta"}  -> run only that lookup for the newest saved day.
 // POST {action:"chunk"} -> process the next CHUNK symbols, then call itself until done.
 // Throttled to PER_MINUTE requests/min (the API's 100/min is shared with the app).
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -15,6 +20,10 @@ import {
   backfillDates, computeReturn, DT_KEYS, makeThrottle, mergeFailed, mergeSnapshots, nextDayKind, planTick, withRetries,
   workListFromSaved, type DayKind, type FailedSymbol, type PriceRow,
 } from "../_shared/dual-trend/returns-math.ts";
+import {
+  blanksOf, listCoversIndex, parseSecNames, parseWikiList, planMeta, sectorOfGroup, WIKI_PAGES,
+  type IndexCode, type MemberIn, type MetaRow, type MissingMeta, type SectorMismatch, type WikiEntry,
+} from "../_shared/dual-trend/symbol-meta.ts";
 
 const TOKEN_SHA256 = "ff30f2d47b2289038f3d6de6f40ba75d018b95abad363e2433879b7bb5b1a3e2";
 const PER_MINUTE = 40;
@@ -119,12 +128,135 @@ async function markDay(sb: any, asOf: string, kind: DayKind) {
   if (error) throw error;
 }
 
-async function phaseMembers(sb: any, asOf: string) {
+// ---- TEMPORARY name / sub-industry lookup (remove when the Macro Ops API provides these fields) ----
+const META_UA = "Foundation Macro support@macro-ops.com";
+const META_TIMEOUT_MS = 15_000;
+const isIndex = (u: string) => INDEXES.includes(u);
+
+interface MetaResult {
+  /** Saved + newly filled values per symbol; null when the lookup could not run at all. */
+  merged: Map<string, MetaRow> | null;
+  missing: MissingMeta[];
+  mismatch: SectorMismatch[];
+  filled: number;
+  error: string | null;
+}
+
+async function metaFetch(url: string): Promise<any> {
+  const r = await fetch(url, { headers: { "User-Agent": META_UA, Accept: "application/json" }, signal: AbortSignal.timeout(META_TIMEOUT_MS) });
+  if (!r.ok) { await r.body?.cancel(); throw new Error(`HTTP ${r.status}`); }
+  return r.json();
+}
+const short = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 120);
+
+/** Never throws: any failure is reported in `error` and leaves saved values as they are. */
+async function enrichMeta(sb: any, rows: { universe: string; symbol: string }[]): Promise<MetaResult> {
+  const errors: string[] = [];
+  try {
+    const sector = new Map<string, string>();
+    for (const r of rows) {
+      const name = isIndex(r.universe) ? "" : sectorOfGroup(r.universe);
+      if (name) sector.set(String(r.symbol).toUpperCase(), name);
+    }
+    const members: MemberIn[] = rows.filter((r) => isIndex(r.universe)).map((r) => {
+      const symbol = String(r.symbol).toUpperCase();
+      return { symbol, index: r.universe as IndexCode, sector: sector.get(symbol) ?? "" };
+    });
+    const savedRows = await readAll(() => sb.from("dual_trend_symbol_meta")
+      .select("symbol,name,sub_industry,name_source,sub_source,source_sector").order("symbol"));
+    const saved = new Map<string, MetaRow>(savedRows.map((r: MetaRow) => [r.symbol, r]));
+    // Guard: without the carried-over values every member would look blank and be refilled from the sources.
+    if (!saved.size) return { merged: null, missing: [], mismatch: [], filled: 0, error: "reference record is empty" };
+
+    const blanks = blanksOf(members, saved);
+    const wiki: Partial<Record<IndexCode, Map<string, WikiEntry>>> = {};
+    let sec: Map<string, string> | null = null;
+    if (blanks.length) {
+      await Promise.all([...new Set(blanks.map((b) => b.index))].map(async (index) => {
+        try {
+          const page = encodeURIComponent(WIKI_PAGES[index]);
+          const j = await metaFetch(`https://en.wikipedia.org/w/api.php?action=parse&page=${page}&prop=text&format=json&formatversion=2&redirects=1`);
+          const list = parseWikiList(String(j?.parse?.text ?? ""));
+          if (!list) throw new Error("expected columns not found");
+          if (!listCoversIndex(list, members.filter((m) => m.index === index).map((m) => m.symbol))) throw new Error("list holds too few of our members");
+          wiki[index] = list;
+        } catch (e) {
+          errors.push(`wikipedia ${index}: ${short(e)}`);
+        }
+      }));
+      const needSec = blanks.some((b) => !saved.get(b.symbol)?.name && wiki[b.index] && !wiki[b.index]!.has(b.symbol));
+      if (needSec) {
+        try {
+          sec = parseSecNames(await metaFetch("https://www.sec.gov/files/company_tickers.json"));
+          if (sec.size < 1000) { sec = null; throw new Error("list too short"); }
+        } catch (e) {
+          errors.push(`sec: ${short(e)}`);
+        }
+      }
+    }
+    let plan = planMeta(members, saved, wiki, sec);
+    if (plan.rows.length) {
+      const now = new Date().toISOString();
+      try {
+        await upsertChunks(sb, "dual_trend_symbol_meta", plan.rows.map((r) => ({ ...r, updated_at: now, checked_at: now })), "symbol");
+      } catch (e) {
+        errors.push(`save: ${short(e)}`);
+        plan = planMeta(members, saved, {}, null); // nothing new was saved: show only what is on record
+      }
+    }
+    const filled = plan.rows.filter((r) => {
+      const was = saved.get(r.symbol);
+      return (r.name && !was?.name) || (r.sub_industry && !was?.sub_industry);
+    }).length;
+    return { merged: plan.merged, missing: plan.missing, mismatch: plan.mismatch, filled, error: errors.join("; ") || null };
+  } catch (e) {
+    return { merged: null, missing: [], mismatch: [], filled: 0, error: [...errors, short(e)].join("; ") };
+  }
+}
+
+/** Index member rows carry the saved name / sub-industry. With no lookup result the columns are left untouched. */
+function withMeta(rows: any[], meta: MetaResult): any[] {
+  if (!meta.merged) return rows;
+  return rows.map((r) => {
+    const m = meta.merged!.get(String(r.symbol).toUpperCase());
+    return { ...r, name: m?.name ?? null, sub_group: m?.sub_industry ?? null };
+  });
+}
+
+function logMeta(asOf: string, meta: MetaResult) {
+  const list = (a: { symbol: string }[]) => (a.length ? ` (${a.map((x) => x.symbol).join(", ")})` : "");
+  console.log(`[dt-returns] ${asOf} names: filled ${meta.filled}, still missing ${meta.missing.length}${list(meta.missing)}, sector mismatches ${meta.mismatch.length}${list(meta.mismatch)}`);
+  if (meta.error) console.error(`[dt-returns] ${asOf} names lookup problem: ${meta.error}`);
+}
+
+const metaFields = (meta: MetaResult) => ({ meta_missing: meta.missing, meta_mismatch: meta.mismatch, meta_error: meta.error });
+
+/** Runs only the name lookup for the newest saved day (manual check / first run). */
+async function metaOnly() {
+  const sb = db();
+  const { data: last, error } = await sb.from("dual_trend_members").select("as_of").order("as_of", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  if (!last) return { status: "no_members" };
+  const asOf: string = last.as_of;
+  const rows = await readAll(() => sb.from("dual_trend_members").select("as_of,universe,symbol")
+    .eq("as_of", asOf).in("universe", [...INDEXES, ...GROUPS]).order("universe").order("symbol"));
+  const meta = await enrichMeta(sb, rows);
+  if (meta.merged) await upsertChunks(sb, "dual_trend_members", withMeta(rows.filter((r: any) => isIndex(r.universe)), meta), "as_of,universe,symbol");
+  await sb.from("dual_trend_return_runs").update(metaFields(meta)).eq("as_of", asOf);
+  logMeta(asOf, meta);
+  return { status: "meta_done", asOf, filled: meta.filled, missing: meta.missing.length, mismatch: meta.mismatch.length, error: meta.error };
+}
+
+async function phaseMembers(sb: any, asOf: string): Promise<MetaResult> {
   const rows: any[] = [];
+  const indexRows: any[] = [];
   for (const u of [...INDEXES, ...GROUPS]) {
     const j = await api("/v1/members", { parent: u, date: asOf });
-    for (const s of new Set<string>(j?.data ?? [])) rows.push({ as_of: asOf, universe: u, symbol: s });
+    for (const s of new Set<string>(j?.data ?? [])) (isIndex(u) ? indexRows : rows).push({ as_of: asOf, universe: u, symbol: s });
   }
+  // Names are best effort: the lookup never throws, and a failed one leaves the saved columns untouched.
+  const meta = await enrichMeta(sb, [...indexRows, ...rows]);
+  logMeta(asOf, meta);
   const listVals: any[] = [];
   for (const id of LISTS) {
     const j = await api("/v1/custom-list-signals", { list_id: id, date: asOf });
@@ -144,10 +276,12 @@ async function phaseMembers(sb: any, asOf: string) {
       if (v) listVals.push({ as_of: asOf, symbol: String(m.entity_a).toUpperCase(), vals: v });
     }
   }
+  await upsertChunks(sb, "dual_trend_members", withMeta(indexRows, meta), "as_of,universe,symbol");
   await upsertChunks(sb, "dual_trend_members", rows, "as_of,universe,symbol");
   // List values are a fallback; the keys phase overwrites symbols it covers.
   const uniq = [...new Map(listVals.map((r) => [r.symbol, r])).values()];
   await upsertChunks(sb, "dual_trend_signals", uniq, "as_of,symbol");
+  return meta;
 }
 
 async function phaseKeys(sb: any, asOf: string) {
@@ -224,8 +358,8 @@ async function chunk(token: string) {
     try {
       const beat = { heartbeat_at: new Date().toISOString() };
       if (run.phase === "members") {
-        await phaseMembers(sb, asOf);
-        await sb.from("dual_trend_return_runs").update({ ...beat, phase: "keys", requests: run.requests + requests }).eq("as_of", asOf);
+        const meta = await phaseMembers(sb, asOf);
+        await sb.from("dual_trend_return_runs").update({ ...beat, phase: "keys", requests: run.requests + requests, ...metaFields(meta) }).eq("as_of", asOf);
       } else if (run.phase === "keys") {
         await phaseKeys(sb, asOf);
         await sb.from("dual_trend_return_runs").update({ ...beat, phase: "backfill", signals_ready_at: new Date().toISOString(), requests: run.requests + requests }).eq("as_of", asOf);
@@ -307,6 +441,6 @@ Deno.serve(async (req) => {
   if (!BASE || !KEY) return new Response("api not configured", { status: 500 });
   requests = 0;
   const b = await req.json().catch(() => ({}));
-  const out = b?.action === "chunk" ? await chunk(token) : await tick(token);
+  const out = b?.action === "chunk" ? await chunk(token) : b?.action === "meta" ? await metaOnly() : await tick(token);
   return new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json" } });
 });

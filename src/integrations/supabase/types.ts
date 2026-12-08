@@ -603,6 +603,9 @@ export type Database = {
           failed_symbols: NonNullable<Json>
           finished_at: string | null
           heartbeat_at: string
+          meta_error: string | null
+          meta_mismatch: NonNullable<Json>
+          meta_missing: NonNullable<Json>
           phase: string
           requests: number
           signals_ready_at: string | null
@@ -620,6 +623,9 @@ export type Database = {
           failed_symbols?: NonNullable<Json>
           finished_at?: string | null
           heartbeat_at?: string
+          meta_error?: string | null
+          meta_mismatch?: NonNullable<Json>
+          meta_missing?: NonNullable<Json>
           phase?: string
           requests?: number
           signals_ready_at?: string | null
@@ -636,6 +642,9 @@ export type Database = {
           failed_symbols?: NonNullable<Json>
           finished_at?: string | null
           heartbeat_at?: string
+          meta_error?: string | null
+          meta_mismatch?: NonNullable<Json>
+          meta_missing?: NonNullable<Json>
           phase?: string
           requests?: number
           signals_ready_at?: string | null
@@ -710,6 +719,40 @@ export type Database = {
           as_of?: string
           symbol?: string
           vals?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      dual_trend_symbol_meta: {
+        Row: {
+          checked_at: string | null
+          name: string | null
+          name_source: string | null
+          source_sector: string | null
+          sub_industry: string | null
+          sub_source: string | null
+          symbol: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_at?: string | null
+          name?: string | null
+          name_source?: string | null
+          source_sector?: string | null
+          sub_industry?: string | null
+          sub_source?: string | null
+          symbol: string
+          updated_at?: string
+        }
+        Update: {
+          checked_at?: string | null
+          name?: string | null
+          name_source?: string | null
+          source_sector?: string | null
+          sub_industry?: string | null
+          sub_source?: string | null
+          symbol?: string
+          updated_at?: string
         }
         Relationships: []
       }

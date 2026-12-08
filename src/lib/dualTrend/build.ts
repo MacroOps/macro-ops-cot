@@ -52,23 +52,28 @@ export function horizon(v: DtValues, h: "lt" | "st"): DtHorizon {
 /**
  * Index universes: membership comes only from `members` (the API). `meta` (e.g.
  * SPX_UNIVERSE) only fills names and sub-industries and never adds or drops rows.
+ * `saved` holds the name and sub-industry saved with the members by the daily job; a saved
+ * value wins, and the fixed list is used only for a field with nothing saved.
  */
+export interface SavedMeta { name?: string | null; subGroup?: string | null }
 export function buildMemberRows(
   members: string[],
   maps: Record<DtKey, Map<string, number>>,
   sectorOf: Map<string, string>,
   meta: Record<string, [name: string, sector: string, subIndustry: string]>,
+  saved?: Map<string, SavedMeta>,
 ): DualTrendRow[] {
   return [...new Set(members)]
     .map((symbol) => {
       const v: DtValues = {};
       for (const k of DT_KEYS) v[k] = maps[k]?.get(symbol) ?? null;
       const m = meta[symbol];
+      const s = saved?.get(symbol);
       return {
         symbol,
-        name: m?.[0] ?? "",
+        name: s?.name || m?.[0] || "",
         group: sectorOf.get(symbol) ?? "",
-        subGroup: m?.[2] ?? "",
+        subGroup: s?.subGroup || m?.[2] || "",
         lt: horizon(v, "lt"),
         st: horizon(v, "st"),
       };
