@@ -47,6 +47,45 @@ export function cashPoints(series: DtDay[]): CashPoint[] {
     .map((d) => ({ date: d.date, label: fmtDateShort(d.date), cashPct: d.cashPct }));
 }
 
+export type PanePoint = {
+  date: string;
+  label: string;
+  portfolio: number | null;
+  close: number | null;
+  cashPct: number | null;
+};
+
+/**
+ * One row per date for the stacked chart, so every pane shares the same time axis: portfolio
+ * rebased to 100 at its first value, the S&P 500 close and the cash %. Dates come from both the
+ * sheet and the S&P 500 feed, starting at the sheet's first valued day; a missing value is null.
+ */
+export function panePoints(series: DtDay[], prices: SpxPrice[]): PanePoint[] {
+  const first = series.find((d) => d.value !== null);
+  if (!first || first.value === null) return [];
+  const base = first.value;
+  const byDate = new Map<string, PanePoint>();
+  const row = (date: string): PanePoint => {
+    let r = byDate.get(date);
+    if (!r) {
+      r = { date, label: fmtDateShort(date), portfolio: null, close: null, cashPct: null };
+      byDate.set(date, r);
+    }
+    return r;
+  };
+  for (const d of series) {
+    if (d.date < first.date || (d.value === null && d.cashPct === null)) continue;
+    const r = row(d.date);
+    r.portfolio = d.value !== null ? (d.value / base) * 100 : null;
+    r.cashPct = d.cashPct;
+  }
+  for (const p of prices) {
+    if (p.date < first.date) continue;
+    row(p.date).close = p.close;
+  }
+  return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
 /**
  * Each priced holding's share of the priced holdings' total value, in percent (sums to 100).
  * Unpriced holdings are not in the map. Used when dollar amounts are hidden.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DtDay, DtTransaction } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
-import { cashPoints, cashZone, holdingWeights, realizedReturnPct, rebaseSeries, sortHoldings, spxPricePoints } from "./view";
+import { cashPoints, cashZone, holdingWeights, panePoints, realizedReturnPct, rebaseSeries, sortHoldings, spxPricePoints } from "./view";
 
 describe("cashZone", () => {
   it("puts exactly 20 in BULLISH and exactly 50 in BEARISH", () => {
@@ -116,5 +116,34 @@ describe("sortHoldings", () => {
       holding("HNGE", null, 4000),
     ]).map((h) => h.symbol);
     expect(sorted).toEqual(["XLE", "IBB", "SPYM", "HNGE"]);
+  });
+});
+
+describe("panePoints", () => {
+  const d = (date: string, value: number | null, cashPct: number | null): DtDay => ({ date, value, spxTr: null, cashPct });
+
+  it("puts portfolio, S&P 500 close and cash on one row per date, in date order", () => {
+    const rows = panePoints(
+      [d("2025-12-31", 200, 10), d("2026-01-02", 250, 12)],
+      [{ date: "2026-01-02", close: 6900 }, { date: "2025-12-31", close: 6800 }],
+    );
+    expect(rows).toEqual([
+      { date: "2025-12-31", label: "12/31/25", portfolio: 100, close: 6800, cashPct: 10 },
+      { date: "2026-01-02", label: "01/02/26", portfolio: 125, close: 6900, cashPct: 12 },
+    ]);
+  });
+
+  it("keeps dates only one source has, drops S&P 500 days before the sheet starts", () => {
+    const rows = panePoints(
+      [d("2025-12-31", 200, 10)],
+      [{ date: "2025-12-30", close: 6700 }, { date: "2026-01-05", close: 6950 }],
+    );
+    expect(rows.map((r) => r.date)).toEqual(["2025-12-31", "2026-01-05"]);
+    expect(rows[0].close).toBeNull();
+    expect(rows[1]).toMatchObject({ portfolio: null, close: 6950, cashPct: null });
+  });
+
+  it("is empty when the sheet has no portfolio value", () => {
+    expect(panePoints([d("2026-01-02", null, 10)], [{ date: "2026-01-02", close: 6900 }])).toEqual([]);
   });
 });
