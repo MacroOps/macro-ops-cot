@@ -234,3 +234,138 @@ describe("saved signals", () => {
     expect(buildMemberRows(["A", "B"], maps, new Map(), {})).toHaveLength(2);
   });
 });
+
+import { dualTrendCsv, sortValue, type View } from "@/components/hud/DualTrendTable";
+import { mergeFailed, nextDayKind, planTick, withRetries } from "../../../supabase/functions/_shared/dual-trend/returns-math";
+
+describe("zero is a value, not empty", () => {
+  const closes = [{ date: "2026-12-04", close: 50 }, { date: "2026-12-07", close: 52 }];
+  const bench = [{ date: "2026-12-04", close: 6000 }, { date: "2026-12-07", close: 6060 }];
+
+  it("a signal dated on the close has return 0 and net return 0", () => {
+    expect(computeReturn(closes, bench, "2026-12-07", "2026-12-07")).toEqual({ ret: 0, net: 0 });
+  });
+
+  it("a saved return of 0 is read back as 0", () => {
+    const picked = pickLatest([{ symbol: "AAA", start_date: "2026-12-07", as_of: "2026-12-07", ret: 0, net: 0 }], "2026-12-07");
+    expect(picked.get("AAA|2026-12-07")).toEqual({ ret: 0, net: 0, asOf: "2026-12-07" });
+  });
+
+  it("a day count of 0 stays 0 in the row", () => {
+    const m = maps({ trend_rel_st_days: { AAA: 0 }, trend_rel_st_start: { AAA: 20794 }, trend_rel_st_state: { AAA: 1 } });
+    const [row] = buildMemberRows(["AAA"], m, new Map(), {});
+    expect(row.st.days).toBe(0);
+    expect(row.lt.days).toBeNull();
+  });
+
+  const h = (days: number | null) => ({ trend: 50, relative: 50, signal: "Bullish" as const, days, start: days === null ? "" : "2026-12-07" });
+  const view = (symbol: string, days: number | null, ret: number | null): View => ({
+    symbol, name: symbol, group: "G", subGroup: "S", lt: h(days), st: h(days),
+    ltR: ret === null ? undefined : { ret, net: ret, asOf: "2026-12-07" },
+    stR: ret === null ? undefined : { ret, net: ret, asOf: "2026-12-07" },
+  });
+
+  it("sorting treats 0 as a number and only a missing value as empty", () => {
+    expect(sortValue(view("Z", 0, 0), "stDays")).toBe(0);
+    expect(sortValue(view("Z", 0, 0), "stRet")).toBe(0);
+    expect(sortValue(view("Z", 0, 0), "ltNet")).toBe(0);
+    expect(sortValue(view("M", null, null), "stDays")).toBeNull();
+    expect(sortValue(view("M", null, null), "stRet")).toBeNull();
+  });
+
+  it("CSV writes 0 days and 0.0 returns, and leaves only missing values blank", () => {
+    const [, zero, missing] = dualTrendCsv([view("Z", 0, 0), view("M", null, null)], "Sector", "Sub-Industry").split("\n");
+    expect(zero).toBe('Z,"Z","G","S",50,50,Bullish,0,2026-12-07,0.0,0.0,50,50,Bullish,0,2026-12-07,0.0,0.0');
+    expect(missing).toBe('M,"M","G","S",50,50,Bullish,,,,,50,50,Bullish,,,,');
+  });
+});
+
+describe("a close is published only after its returns are complete", () => {
+  const NOW = Date.parse("2026-12-08T12:00:00Z");
+  const STALE = 5 * 60_000;
+  const run = (as_of: string, status: string, minutesAgo = 120) =>
+    ({ as_of, status, heartbeat_at: new Date(NOW - minutesAgo * 60_000).toISOString() });
+
+  it("pages ignore an interim 'signals' day and keep the previous full close", () => {
+    expect(latestFullDay([{ as_of: "2026-12-08", kind: "signals" }, { as_of: "2026-12-07", kind: "full" }])).toBe("2026-12-07");
+  });
+
+  it("an interim day still counts as a saved day for the 5-day breadth change", () => {
+    const days = [
+      { as_of: "2026-12-08", kind: "full" }, { as_of: "2026-12-07", kind: "signals" }, { as_of: "2026-12-04", kind: "full" },
+    ];
+    expect(priorSavedDay(days, "2026-12-08", 1)).toBe("2026-12-07");
+  });
+
+  it("a saved day only moves forward: states -> signals -> full", () => {
+    expect(nextDayKind(null, "signals")).toBe("signals");
+    expect(nextDayKind("states", "signals")).toBe("signals");
+    expect(nextDayKind("signals", "full")).toBe("full");
+    expect(nextDayKind("full", "signals")).toBe("full");
+    expect(nextDayKind("signals", "states")).toBe("signals");
+  });
+
+  it("backfill never refetches or downgrades an interim day", () => {
+    const cal = ["2026-12-08", "2026-12-07", "2026-12-04", "2026-12-03"];
+    // 12/07 is saved as "signals": it is left alone, only the unsaved days are backfilled.
+    expect(backfillDates(cal, ["2026-12-07"], "2026-12-08")).toEqual(["2026-12-04", "2026-12-03"]);
+  });
+
+  it("tick starts a new close and resumes it until it is done", () => {
+    expect(planTick("2026-12-08", [], [], NOW, STALE)).toEqual({ action: "start", asOf: "2026-12-08" });
+    const days = [{ as_of: "2026-12-08", kind: "signals" }];
+    expect(planTick("2026-12-08", [run("2026-12-08", "failed")], days, NOW, STALE)).toEqual({ action: "resume", asOf: "2026-12-08" });
+    expect(planTick("2026-12-08", [run("2026-12-08", "running")], days, NOW, STALE)).toEqual({ action: "resume", asOf: "2026-12-08" });
+    expect(planTick("2026-12-08", [run("2026-12-08", "running", 1)], days, NOW, STALE)).toEqual({ action: "in_progress", asOf: "2026-12-08" });
+  });
+
+  it("tick resumes an older day left in 'signals' once the newest close is done, until it is full", () => {
+    const runs = [run("2026-12-08", "done"), run("2026-12-07", "failed"), run("2026-12-04", "running")];
+    const days = [
+      { as_of: "2026-12-08", kind: "full" }, { as_of: "2026-12-07", kind: "signals" }, { as_of: "2026-12-04", kind: "signals" },
+    ];
+    expect(planTick("2026-12-08", runs, days, NOW, STALE, "2026-11-23")).toEqual({ action: "resume", asOf: "2026-12-07" });
+    // 12/07 reached "full": the next tick moves on to 12/04, then there is nothing left.
+    const after = [run("2026-12-08", "done"), run("2026-12-07", "done"), run("2026-12-04", "running")];
+    const daysAfter = days.map((d) => (d.as_of === "2026-12-07" ? { ...d, kind: "full" } : d));
+    expect(planTick("2026-12-08", after, daysAfter, NOW, STALE, "2026-11-23")).toEqual({ action: "resume", asOf: "2026-12-04" });
+    const allDone = after.map((r) => ({ ...r, status: "done" }));
+    expect(planTick("2026-12-08", allDone, daysAfter.map((d) => ({ ...d, kind: "full" })), NOW, STALE, "2026-11-23"))
+      .toEqual({ action: "already_done", asOf: "2026-12-08" });
+  });
+
+  it("tick does not resume a day whose saved data is no longer kept", () => {
+    const runs = [run("2026-12-08", "done"), run("2026-11-10", "failed")];
+    const days = [{ as_of: "2026-12-08", kind: "full" }, { as_of: "2026-11-10", kind: "signals" }];
+    expect(planTick("2026-12-08", runs, days, NOW, STALE, "2026-11-23")).toEqual({ action: "already_done", asOf: "2026-12-08" });
+  });
+});
+
+describe("failed price lookups", () => {
+  const noSleep = async () => {};
+
+  it("retries a failed lookup and uses the answer when it comes", async () => {
+    let calls = 0;
+    const got = await withRetries(async () => { if (++calls < 3) throw new Error("/v1/prices 502"); return [1]; }, 3, 0, noSleep);
+    expect(got).toEqual({ ok: true, value: [1] });
+    expect(calls).toBe(3);
+  });
+
+  it("a lookup that keeps failing is reported with its reason instead of stopping the run", async () => {
+    let calls = 0;
+    const got = await withRetries(async () => { calls++; throw new Error("/v1/prices 502"); }, 3, 0, noSleep);
+    expect(got).toEqual({ ok: false, error: "/v1/prices 502" });
+    expect(calls).toBe(3);
+  });
+
+  it("an empty answer from the feed is not a failure", async () => {
+    expect(await withRetries(async () => [], 3, 0, noSleep)).toEqual({ ok: true, value: [] });
+  });
+
+  it("the run's failed list adds new failures and drops symbols that later succeed", () => {
+    const before = [{ symbol: "DELL", error: "/v1/prices 502" }];
+    expect(mergeFailed(before, ["DG", "DHI"], [{ symbol: "DG", error: "/v1/prices 500" }]))
+      .toEqual([{ symbol: "DELL", error: "/v1/prices 502" }, { symbol: "DG", error: "/v1/prices 500" }]);
+    expect(mergeFailed(before, ["DELL"], [])).toEqual([]);
+  });
+});

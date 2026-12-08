@@ -148,6 +148,13 @@
       "when": 1796099770028,
       "tag": "0020_dt_portfolio_revoke_public_select",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796768946756,
+      "tag": "0021_dual_trend_failed_symbols",
+      "breakpoints": true
     }
   ]
 }

@@ -90,3 +90,75 @@ export function backfillDates(calendar: string[], saved: string[], asOf: string,
   const have = new Set(saved);
   return before.filter((d) => !have.has(d));
 }
+
+/**
+ * Status of a saved day: "states" (lt/st state only, for the 5-day breadth change), "signals"
+ * (all signals and members saved, returns still running) and "full" (returns complete). Pages
+ * only show "full" days.
+ */
+export type DayKind = "states" | "signals" | "full";
+const KIND_RANK: Record<DayKind, number> = { states: 0, signals: 1, full: 2 };
+
+/** A saved day only moves forward (states -> signals -> full); it is never downgraded. */
+export function nextDayKind(existing: string | null | undefined, wanted: DayKind): DayKind {
+  const cur = existing && existing in KIND_RANK ? (existing as DayKind) : null;
+  return cur && KIND_RANK[cur] >= KIND_RANK[wanted] ? cur : wanted;
+}
+
+export interface RunState { as_of: string; status: string; heartbeat_at: string }
+export interface TickPlan { action: "start" | "resume" | "in_progress" | "already_done"; asOf: string }
+
+/**
+ * What a cron tick does. The newest close always comes first: start it, or resume it until it is
+ * done. Once it is done, the newest older day still left in the interim "signals" status (its
+ * returns never finished) is resumed, so every interim day ends up "full". `keepFrom` is the
+ * oldest date whose saved data is still kept.
+ */
+export function planTick(
+  latest: string,
+  runs: RunState[],
+  days: { as_of: string; kind: string }[],
+  nowMs: number,
+  staleMs: number,
+  keepFrom = "",
+): TickPlan {
+  const fresh = (r: RunState) => r.status === "running" && nowMs - Date.parse(r.heartbeat_at) < staleMs;
+  const plan = (r: RunState): TickPlan => ({ action: fresh(r) ? "in_progress" : "resume", asOf: r.as_of });
+  const cur = runs.find((r) => r.as_of === latest);
+  if (!cur) return { action: "start", asOf: latest };
+  if (cur.status !== "done") return plan(cur);
+  const interim = new Set(days.filter((d) => d.kind === "signals").map((d) => d.as_of));
+  const older = runs
+    .filter((r) => r.as_of < latest && r.as_of >= keepFrom && r.status !== "done" && interim.has(r.as_of))
+    .sort((a, b) => b.as_of.localeCompare(a.as_of))[0];
+  return older ? plan(older) : { action: "already_done", asOf: latest };
+}
+
+export type Attempt<T> = { ok: true; value: T } | { ok: false; error: string };
+
+/** Runs `fn` up to `attempts` times. A lookup that keeps failing is reported, never thrown. */
+export async function withRetries<T>(
+  fn: () => Promise<T>,
+  attempts = 3,
+  pauseMs = 2000,
+  sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+): Promise<Attempt<T>> {
+  let error = "";
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return { ok: true, value: await fn() };
+    } catch (e) {
+      error = (e instanceof Error ? e.message : String(e)).slice(0, 200);
+      if (i < attempts - 1) await sleep(pauseMs);
+    }
+  }
+  return { ok: false, error };
+}
+
+export interface FailedSymbol { symbol: string; error: string }
+
+/** Failed list for a run after a chunk: symbols that now succeeded drop out, new failures replace old ones. */
+export function mergeFailed(previous: FailedSymbol[], processed: string[], failed: FailedSymbol[]): FailedSymbol[] {
+  const done = new Set(processed);
+  return [...previous.filter((f) => !done.has(f.symbol)), ...failed].sort((a, b) => a.symbol.localeCompare(b.symbol));
+}

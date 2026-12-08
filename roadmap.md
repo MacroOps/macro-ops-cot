@@ -34,3 +34,12 @@
 - [ ] Step 2: Vite 8 + Vitest 5 — reverted; blocked on production build failing on the canonical link in index.html (config-only plugin tested and works)
 - [ ] Step 3: react-router-dom 6 → 7 (target >= 7.18.0)
 - [ ] Step 4: echarts 5 → 6 (target >= 6.1.0)
+
+## Dual Trend same-day returns and failed lookups (Dec 8)
+- [x] Tests: day count 0 and return 0 in display, sorting and CSV; same-day start returns exactly 0
+- [x] Daily job publishes a close only after its returns are complete (interim "signals" status until then)
+- [x] Interim days are resumed by tick until full and never downgraded by backfill, with tests
+- [x] Failed price lookups: retry, skip without saving an empty row, never block the day, record on the run
+- [x] Redeploy the job
+- [ ] Check the first daily run on the new job (10:00 UTC Dec 9): day turns full after returns, failed list reviewed — waits on that run
+- [ ] Names and sub-industries from the feed — waits on the Macro Ops API carrying them (not started, fixed lists untouched)

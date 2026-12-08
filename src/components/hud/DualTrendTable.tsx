@@ -12,19 +12,19 @@ import type { DtHorizon, DtSignal, DualTrendRow } from "@/lib/dualTrend/build";
 import { useDualTrendReturns, useDualTrendUniverse } from "@/hooks/useDualTrendUniverse";
 import type { Ret } from "@/lib/dualTrend/returns";
 
-type SortKey =
+export type SortKey =
   | "symbol" | "name" | "group" | "subGroup"
   | "ltTrend" | "ltRelative" | "ltSignal" | "ltStart" | "ltDays" | "ltRet" | "ltNet"
   | "stTrend" | "stRelative" | "stSignal" | "stStart" | "stDays" | "stRet" | "stNet";
 
-type View = DualTrendRow & { ltR?: Ret; stR?: Ret };
+export type View = DualTrendRow & { ltR?: Ret; stR?: Ret };
 
 const badge = (s: DtHorizon["signal"]) => s.toUpperCase() as "BULLISH" | "BEARISH" | "NEUTRAL";
 
 // Signal order for sorting: first click shows Bullish first, then Neutral, then Bearish (not alphabetical).
 const SIGNAL_RANK: Record<DtSignal, number> = { Bullish: 0, Neutral: 1, Bearish: 2 };
 
-function sortValue(r: View, k: SortKey): number | string | null {
+export function sortValue(r: View, k: SortKey): number | string | null {
   switch (k) {
     case "ltTrend": return r.lt.trend;
     case "ltRelative": return r.lt.relative;
@@ -46,7 +46,8 @@ function sortValue(r: View, k: SortKey): number | string | null {
 
 const fmt = (v: number | null | undefined) => (v === null || v === undefined ? "" : v.toFixed(1));
 
-function exportCsv(rows: View[], filename: string, groupLabel: string, subLabel: string) {
+/** CSV text for the table. Only a missing value is blank: 0 days and 0.0 returns are written. */
+export function dualTrendCsv(rows: View[], groupLabel: string, subLabel: string): string {
   const headers = [
     "SYMBOL", "NAME", groupLabel.toUpperCase(), subLabel.toUpperCase(),
     "LT TREND", "LT RELATIVE", "LT SIGNAL", "LT DAYS", "LT SIGNAL DATE", "LT RETURN %", "LT NET %",
@@ -59,7 +60,11 @@ function exportCsv(rows: View[], filename: string, groupLabel: string, subLabel:
       r.st.trend ?? "", r.st.relative ?? "", r.st.signal, r.st.days ?? "", r.st.start, fmt(r.stR?.ret), fmt(r.stR?.net),
     ].join(","),
   );
-  const blob = new Blob([[headers.join(","), ...body].join("\n")], { type: "text/csv" });
+  return [headers.join(","), ...body].join("\n");
+}
+
+function exportCsv(rows: View[], filename: string, groupLabel: string, subLabel: string) {
+  const blob = new Blob([dualTrendCsv(rows, groupLabel, subLabel)], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = filename;

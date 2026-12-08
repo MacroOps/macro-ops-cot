@@ -1,13 +1,19 @@
 // Daily Dual Trend job. Phases per as-of date, each in its own invocation:
 //   members  -> dual_trend_members (SPX/MID/SML, their 33 sector groups, 8 custom lists)
-//   keys     -> dual_trend_signals (10 trend_rel lt/st keys); marks the day ready
+//   keys     -> dual_trend_signals (10 trend_rel lt/st keys); marks the day "signals" (interim, not shown)
 //   backfill -> lt/st state for the 5 prior trading days if not saved (5-day breadth change)
 //   returns  -> /v1/prices (split_adjusted) per symbol, start dates read from SAVED signals.
+//               The day is marked "full" (shown on pages) only when every symbol has been processed.
+//               A price lookup that keeps failing is skipped (no row saved, so pages keep the last
+//               valid return), listed in dual_trend_return_runs.failed_symbols, and never blocks the day.
 // POST {action:"tick"}  -> (cron) start today's run if new data, or resume a stalled one.
 // POST {action:"chunk"} -> process the next CHUNK symbols, then call itself until done.
 // Throttled to PER_MINUTE requests/min (the API's 100/min is shared with the app).
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { backfillDates, computeReturn, DT_KEYS, makeThrottle, mergeSnapshots, workListFromSaved, type PriceRow } from "../_shared/dual-trend/returns-math.ts";
+import {
+  backfillDates, computeReturn, DT_KEYS, makeThrottle, mergeFailed, mergeSnapshots, nextDayKind, planTick, withRetries,
+  workListFromSaved, type DayKind, type FailedSymbol, type PriceRow,
+} from "../_shared/dual-trend/returns-math.ts";
 
 const TOKEN_SHA256 = "ff30f2d47b2289038f3d6de6f40ba75d018b95abad363e2433879b7bb5b1a3e2";
 const PER_MINUTE = 40;
@@ -103,6 +109,15 @@ async function readAll(q: () => any) {
   return out;
 }
 
+/** Moves a saved day forward to `kind`; a day is never downgraded (see nextDayKind). */
+async function markDay(sb: any, asOf: string, kind: DayKind) {
+  const { data: cur, error: readError } = await sb.from("dual_trend_signal_days").select("kind").eq("as_of", asOf).maybeSingle();
+  if (readError) throw readError;
+  const { error } = await sb.from("dual_trend_signal_days")
+    .upsert({ as_of: asOf, kind: nextDayKind(cur?.kind, kind), ready_at: new Date().toISOString() }, { onConflict: "as_of" });
+  if (error) throw error;
+}
+
 async function phaseMembers(sb: any, asOf: string) {
   const rows: any[] = [];
   for (const u of [...INDEXES, ...GROUPS]) {
@@ -139,13 +154,14 @@ async function phaseKeys(sb: any, asOf: string) {
   for (const k of DT_KEYS) snaps[k] = await signalAll(k, asOf);
   const merged = mergeSnapshots(snaps);
   await upsertChunks(sb, "dual_trend_signals", [...merged].map(([symbol, vals]) => ({ as_of: asOf, symbol, vals })), "as_of,symbol");
-  const { error } = await sb.from("dual_trend_signal_days").upsert({ as_of: asOf, kind: "full", ready_at: new Date().toISOString() }, { onConflict: "as_of" });
-  if (error) throw error;
+  // Interim: pages keep showing the previous close until the returns phase marks this day "full".
+  await markDay(sb, asOf, "signals");
 }
 
 async function phaseBackfill(sb: any, asOf: string) {
   const { data: saved } = await sb.from("dual_trend_signal_days").select("as_of").lt("as_of", asOf).gte("as_of", minus(asOf, KEEP_DAYS));
   const j = await api("/v1/signal", { key: "trend_rel_lt_state", entity: "AAPL", from_date: minus(asOf, 25), limit: 100 });
+  // `saved` holds every kind, so an interim "signals" day is never refetched or downgraded here.
   const dates = backfillDates((j?.data ?? []).map((r: any) => r.date), (saved ?? []).map((r: any) => r.as_of), asOf);
   for (const d of dates) {
     const merged = mergeSnapshots({
@@ -177,21 +193,24 @@ async function tick(token: string) {
   const sb = db();
   const asOf = await latestDate();
   if (!asOf) return { status: "no_date" };
-  const { data: run } = await sb.from("dual_trend_return_runs").select("*").eq("as_of", asOf).maybeSingle();
-  if (run?.status === "done") return { status: "already_done", asOf };
-  if (run && run.status === "running" && Date.now() - Date.parse(run.heartbeat_at) < STALE_MS) {
-    return { status: "in_progress", asOf };
-  }
-  if (!run) {
+  const keepFrom = minus(asOf, KEEP_DAYS);
+  const { data: runs, error: runsError } = await sb.from("dual_trend_return_runs").select("as_of,status,heartbeat_at").gte("as_of", keepFrom);
+  if (runsError) throw runsError;
+  const { data: days, error: daysError } = await sb.from("dual_trend_signal_days").select("as_of,kind").gte("as_of", keepFrom);
+  if (daysError) throw daysError;
+  // Newest close first; once it is done, an older day still in "signals" is resumed until it is "full".
+  const plan = planTick(asOf, runs ?? [], days ?? [], Date.now(), STALE_MS, keepFrom);
+  if (plan.action === "already_done" || plan.action === "in_progress") return { status: plan.action, asOf: plan.asOf };
+  if (plan.action === "start") {
     await sb.from("dual_trend_return_runs").insert({
-      as_of: asOf, status: "running", phase: "members", cursor: 0, symbols: { items: [], spx: [] }, requests,
+      as_of: plan.asOf, status: "running", phase: "members", cursor: 0, symbols: { items: [], spx: [] }, requests,
     });
   } else {
-    await sb.from("dual_trend_return_runs").update({ status: "running", error: null, heartbeat_at: new Date().toISOString() }).eq("as_of", asOf);
+    await sb.from("dual_trend_return_runs").update({ status: "running", error: null, heartbeat_at: new Date().toISOString() }).eq("as_of", plan.asOf);
   }
   // @ts-ignore EdgeRuntime is provided by the runtime
   EdgeRuntime.waitUntil(kick(token));
-  return { status: run ? "resumed" : "started", asOf };
+  return { status: plan.action === "start" ? "started" : "resumed", asOf: plan.asOf };
 }
 
 async function chunk(token: string) {
@@ -231,10 +250,16 @@ async function chunk(token: string) {
   const slice = items.slice(run.cursor, run.cursor + CHUNK);
   try {
     const rows: any[] = [];
+    const failedNow: FailedSymbol[] = [];
     for (const it of slice) {
-      let series: PriceRow[] = [];
-      try { series = await prices(it.symbol, minus(it.starts[0], 10), asOf, { basis: "split_adjusted" }); }
-      catch (e) { console.error("[dt-returns]", it.symbol, String(e)); }
+      const got = await withRetries(() => prices(it.symbol, minus(it.starts[0], 10), asOf, { basis: "split_adjusted" }));
+      if (!got.ok) {
+        // No row is saved: the page keeps this symbol's last valid return instead of an empty one.
+        console.error("[dt-returns] price lookup failed", asOf, it.symbol, got.error);
+        failedNow.push({ symbol: it.symbol, error: got.error });
+        continue;
+      }
+      const series = got.value;
       for (const start of it.starts) {
         const r = computeReturn(series, spx, start, asOf);
         rows.push({ symbol: it.symbol, start_date: start, as_of: asOf, ret: r.ret, net: r.net, computed_at: new Date().toISOString() });
@@ -246,11 +271,18 @@ async function chunk(token: string) {
     }
     const cursor = run.cursor + slice.length;
     const done = cursor >= items.length;
-    await sb.from("dual_trend_return_runs").update({
-      cursor, symbols_done: cursor, requests: run.requests + requests,
+    const failed = mergeFailed(run.failed_symbols ?? [], slice.map((it) => it.symbol), failedNow);
+    if (done) {
+      // Every symbol has been processed: only now do pages switch to this close.
+      await markDay(sb, asOf, "full");
+      console.log(`[dt-returns] ${asOf} published, failed symbols: ${failed.length}${failed.length ? " (" + failed.map((f) => f.symbol).join(", ") + ")" : ""}`);
+    }
+    const { error: runError } = await sb.from("dual_trend_return_runs").update({
+      cursor, symbols_done: cursor, requests: run.requests + requests, failed_symbols: failed,
       heartbeat_at: new Date().toISOString(),
       ...(done ? { status: "done", finished_at: new Date().toISOString() } : {}),
     }).eq("as_of", asOf);
+    if (runError) throw runError;
     if (done) {
       const cut = minus(asOf, KEEP_DAYS);
       await sb.from("dual_trend_returns").delete().lt("as_of", cut);
