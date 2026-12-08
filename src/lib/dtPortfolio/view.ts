@@ -51,24 +51,28 @@ export type PanePoint = {
   date: string;
   label: string;
   portfolio: number | null;
+  spx: number | null;
   close: number | null;
   cashPct: number | null;
 };
 
 /**
- * One row per date for the stacked chart, so every pane shares the same time axis: portfolio
- * rebased to 100 at its first value, the S&P 500 close and the cash %. Dates come from both the
- * sheet and the S&P 500 feed, starting at the sheet's first valued day; a missing value is null.
+ * One row per date for the charts. Portfolio and S&P 500 performance are each rebased to 100 at
+ * their first available value on or after the sheet's first valued day. S&P 500 closes and cash
+ * retain their raw values. Dates come from both sources; a missing value is null.
  */
 export function panePoints(series: DtDay[], prices: SpxPrice[]): PanePoint[] {
   const first = series.find((d) => d.value !== null);
   if (!first || first.value === null) return [];
   const base = first.value;
+  const spxBase = [...prices]
+    .filter((p) => p.date >= first.date)
+    .sort((a, b) => a.date.localeCompare(b.date))[0]?.close ?? null;
   const byDate = new Map<string, PanePoint>();
   const row = (date: string): PanePoint => {
     let r = byDate.get(date);
     if (!r) {
-      r = { date, label: fmtDateShort(date), portfolio: null, close: null, cashPct: null };
+      r = { date, label: fmtDateShort(date), portfolio: null, spx: null, close: null, cashPct: null };
       byDate.set(date, r);
     }
     return r;
@@ -81,7 +85,9 @@ export function panePoints(series: DtDay[], prices: SpxPrice[]): PanePoint[] {
   }
   for (const p of prices) {
     if (p.date < first.date) continue;
-    row(p.date).close = p.close;
+    const r = row(p.date);
+    r.close = p.close;
+    r.spx = spxBase ? (p.close / spxBase) * 100 : null;
   }
   return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }

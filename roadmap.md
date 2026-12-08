@@ -19,6 +19,8 @@
 - [x] Combine the three DT Portfolio charts into one TCTM-style panel: main performance pane plus S&P 500 price and cash sub-graphs on a shared time axis
 - [x] Verify white backgrounds on shared JPG chart exports
 - [x] Run tests, design check, and visual/export verification for the completed changes
+- [x] Split portfolio performance from the S&P 500 price/cash panel into two separately exported charts
+- [x] Add dark red S&P 500 performance to the portfolio performance chart and verify the new layout
 
 ## Major dependency upgrades — ON HOLD (Nov 25)
 - [x] Step 1: remove zod + @hookform/resolvers (zod advisory cleared; 22 advisories open)

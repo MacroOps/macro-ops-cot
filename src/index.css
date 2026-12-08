@@ -79,6 +79,7 @@
     --chart-ink-muted: 36 6% 38%;
     --chart-accent: 0 0% 18%;             /* ink series */
     --chart-accent-2: 24 37% 60%;         /* tan series */
+    --chart-comparison: 355 58% 38%;      /* dark red benchmark series */
     --chart-band-low: 155 87% 30%;
     --chart-band-mid: 36 6% 31%;
     --chart-band-high: 355 67% 54%;
@@ -152,6 +153,7 @@
     --chart-ink-muted: 36 6% 38%;
     --chart-accent: 0 0% 18%;
     --chart-accent-2: 24 37% 60%;
+    --chart-comparison: 355 58% 38%;
     --chart-band-low: 155 87% 30%;
     --chart-band-mid: 36 6% 31%;
     --chart-band-high: 355 67% 54%;

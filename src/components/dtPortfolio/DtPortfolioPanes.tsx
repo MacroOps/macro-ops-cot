@@ -22,8 +22,10 @@ const ZONES: Array<{ zone: CashZone; y1: number; y2: number; fill: string; ink: 
   { zone: "BEARISH", y1: CASH_BEARISH_MIN, y2: 100, fill: "hsl(var(--destructive) / 0.10)", ink: "hsl(var(--destructive))", range: `≥ ${CASH_BEARISH_MIN}%` },
 ];
 
-const SYNC_ID = "dt-portfolio-panes";
+const PERFORMANCE_SYNC_ID = "dt-portfolio-performance";
+const SPX_CASH_SYNC_ID = "dt-spx-cash-panes";
 const INK = "hsl(var(--chart-ink))";
+const COMPARISON = "hsl(var(--chart-comparison))";
 const AXIS_TICK = { fontSize: 10, fill: "hsl(var(--chart-axis))" };
 const GRID = "hsl(var(--chart-grid))";
 // Every pane uses the same right-hand axis width so the plots line up on one time axis.
@@ -31,7 +33,9 @@ const Y_WIDTH = 48;
 const MARGIN = { top: 4, right: 0, bottom: 0, left: 0 };
 const X_AXIS_HEIGHT = 24;
 
-function lastWith(rows: PanePoint[], key: "portfolio" | "close" | "cashPct"): number | null {
+type PaneValueKey = "portfolio" | "spx" | "close" | "cashPct";
+
+function lastWith(rows: PanePoint[], key: PaneValueKey): number | null {
   for (let i = rows.length - 1; i >= 0; i--) {
     const v = rows[i][key];
     if (v !== null) return v;
@@ -63,7 +67,7 @@ function Pane({
 }: {
   rows: PanePoint[];
   height: number;
-  dataKey: "portfolio" | "close" | "cashPct";
+  dataKey: "close" | "cashPct";
   name: string;
   domain: [number | "auto", number | "auto"];
   tickFormatter: (v: number) => string;
@@ -74,7 +78,7 @@ function Pane({
   return (
     <div style={{ height: height + (showXAxis ? X_AXIS_HEIGHT : 0) }}>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={rows} syncId={SYNC_ID} margin={MARGIN}>
+        <LineChart data={rows} syncId={SPX_CASH_SYNC_ID} margin={MARGIN}>
           <CartesianGrid stroke={GRID} vertical={false} />
           {children}
           <XAxis
@@ -101,53 +105,82 @@ function Pane({
   );
 }
 
-/**
- * One chart, TCTM style: portfolio performance as the main pane, with the S&P 500 price
- * (sub-graph 1) and the cash level (sub-graph 2) stacked below it on a shared time axis.
- */
-export function DtPortfolioPanes({ series, prices }: { series: DtDay[]; prices: SpxPrice[] }) {
-  const rows = useMemo(() => panePoints(series, prices), [series, prices]);
-  const asOf = rows.length ? rows[rows.length - 1].date : null;
+function PortfolioPerformanceChart({ rows }: { rows: PanePoint[] }) {
   const portfolio = lastWith(rows, "portfolio");
-  const close = lastWith(rows, "close");
-  const cash = lastWith(rows, "cashPct");
+  const spx = lastWith(rows, "spx");
+  const asOf = [...rows].reverse().find((row) => row.portfolio !== null)?.date ?? null;
 
   return (
-    <div className="hud-chart" data-chart-export="">
+    <section className="hud-chart" data-chart-export="">
       <div className="hud-chart-header px-3 py-2 flex items-center justify-between gap-2">
-        <span className="hud-label">Portfolio performance · S&amp;P 500 price · cash level</span>
-        <ChartExportButton title="DT Portfolio" asOf={asOf} />
+        <span className="hud-label">Portfolio performance</span>
+        <ChartExportButton title="DT Portfolio Performance" asOf={asOf} />
       </div>
       <div className="px-3 pb-3" data-chart-body="">
-        <PaneLabel title="Portfolio performance — base 100 at 12/31/2025" value={portfolio !== null ? portfolio.toFixed(2) : null} />
-        <Pane
-          rows={rows}
-          height={280}
-          dataKey="portfolio"
-          name="Portfolio"
-          domain={["auto", "auto"]}
-          tickFormatter={(v) => v.toFixed(0)}
-          tooltip={<HudTooltip format={(v: number) => v.toFixed(2)} />}
-        />
-
-        <div className="border-t border-chart-grid">
-          <PaneLabel title="S&P 500 price — daily close" value={close !== null ? fmtNum(close) : null} />
-          {close !== null ? (
-            <Pane
-              rows={rows}
-              height={130}
-              dataKey="close"
-              name="S&P 500 close"
-              domain={["auto", "auto"]}
-              tickFormatter={(v) => fmtNum(v, 0)}
-              tooltip={<HudTooltip format={(v: number) => fmtNum(v)} />}
-            />
-          ) : (
-            <div className="flex items-center justify-center text-xs text-muted-foreground" style={{ height: 130 }}>
-              S&amp;P 500 price data is unavailable.
-            </div>
-          )}
+        <PaneLabel title="Rate of return — base 100 at 12/31/2025">
+          <span className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+            <span style={{ color: INK }}>Portfolio {portfolio !== null ? portfolio.toFixed(2) : "N/A"}</span>
+            <span style={{ color: COMPARISON }}>S&amp;P 500 {spx !== null ? spx.toFixed(2) : "N/A"}</span>
+          </span>
+        </PaneLabel>
+        <div style={{ height: 300 + X_AXIS_HEIGHT }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={rows} syncId={PERFORMANCE_SYNC_ID} margin={MARGIN}>
+              <CartesianGrid stroke={GRID} vertical={false} />
+              <XAxis
+                dataKey="label"
+                height={X_AXIS_HEIGHT}
+                minTickGap={48}
+                tick={AXIS_TICK}
+                stroke={GRID}
+              />
+              <YAxis
+                orientation="right"
+                domain={["auto", "auto"]}
+                width={Y_WIDTH}
+                tick={AXIS_TICK}
+                stroke={GRID}
+                tickFormatter={(v: number) => v.toFixed(0)}
+              />
+              <Tooltip content={<HudTooltip format={(v: number) => v.toFixed(2)} /> as never} />
+              <Line type="monotone" dataKey="portfolio" name="Portfolio" stroke={INK} strokeWidth={1.6} dot={false} connectNulls />
+              <Line type="monotone" dataKey="spx" name="S&P 500" stroke={COMPARISON} strokeWidth={1.4} dot={false} connectNulls />
+            </LineChart>
+          </ResponsiveContainer>
         </div>
+      </div>
+    </section>
+  );
+}
+
+function SpxCashChart({ rows }: { rows: PanePoint[] }) {
+  const close = lastWith(rows, "close");
+  const cash = lastWith(rows, "cashPct");
+  const asOf = rows.length ? rows[rows.length - 1].date : null;
+
+  return (
+    <section className="hud-chart" data-chart-export="">
+      <div className="hud-chart-header px-3 py-2 flex items-center justify-between gap-2">
+        <span className="hud-label">S&amp;P 500 price · cash level</span>
+        <ChartExportButton title="DT Portfolio S&P 500 and Cash" asOf={asOf} />
+      </div>
+      <div className="px-3 pb-3" data-chart-body="">
+        <PaneLabel title="S&P 500 price — daily close" value={close !== null ? fmtNum(close) : null} />
+        {close !== null ? (
+          <Pane
+            rows={rows}
+            height={240}
+            dataKey="close"
+            name="S&P 500 close"
+            domain={["auto", "auto"]}
+            tickFormatter={(v) => fmtNum(v, 0)}
+            tooltip={<HudTooltip format={(v: number) => fmtNum(v)} />}
+          />
+        ) : (
+          <div className="flex items-center justify-center text-xs text-muted-foreground" style={{ height: 240 }}>
+            S&amp;P 500 price data is unavailable.
+          </div>
+        )}
 
         <div className="border-t border-chart-grid">
           <PaneLabel
@@ -166,7 +199,7 @@ export function DtPortfolioPanes({ series, prices }: { series: DtDay[]; prices: 
           </PaneLabel>
           <Pane
             rows={rows}
-            height={130}
+            height={140}
             dataKey="cashPct"
             name="Cash"
             domain={[0, 100]}
@@ -180,6 +213,18 @@ export function DtPortfolioPanes({ series, prices }: { series: DtDay[]; prices: 
           </Pane>
         </div>
       </div>
+    </section>
+  );
+}
+
+/** Two independent charts: portfolio/S&P 500 performance, then S&P 500 price above cash. */
+export function DtPortfolioPanes({ series, prices }: { series: DtDay[]; prices: SpxPrice[] }) {
+  const rows = useMemo(() => panePoints(series, prices), [series, prices]);
+
+  return (
+    <div className="space-y-4">
+      <PortfolioPerformanceChart rows={rows} />
+      <SpxCashChart rows={rows} />
     </div>
   );
 }

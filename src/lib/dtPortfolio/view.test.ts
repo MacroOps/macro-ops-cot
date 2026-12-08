@@ -128,8 +128,8 @@ describe("panePoints", () => {
       [{ date: "2026-01-02", close: 6900 }, { date: "2025-12-31", close: 6800 }],
     );
     expect(rows).toEqual([
-      { date: "2025-12-31", label: "12/31/25", portfolio: 100, close: 6800, cashPct: 10 },
-      { date: "2026-01-02", label: "01/02/26", portfolio: 125, close: 6900, cashPct: 12 },
+      { date: "2025-12-31", label: "12/31/25", portfolio: 100, spx: 100, close: 6800, cashPct: 10 },
+      { date: "2026-01-02", label: "01/02/26", portfolio: 125, spx: (6900 / 6800) * 100, close: 6900, cashPct: 12 },
     ]);
   });
 
@@ -139,8 +139,8 @@ describe("panePoints", () => {
       [{ date: "2025-12-30", close: 6700 }, { date: "2026-01-05", close: 6950 }],
     );
     expect(rows.map((r) => r.date)).toEqual(["2025-12-31", "2026-01-05"]);
-    expect(rows[0].close).toBeNull();
-    expect(rows[1]).toMatchObject({ portfolio: null, close: 6950, cashPct: null });
+    expect(rows[0]).toMatchObject({ close: null, spx: null });
+    expect(rows[1]).toMatchObject({ portfolio: null, spx: 100, close: 6950, cashPct: null });
   });
 
   it("is empty when the sheet has no portfolio value", () => {

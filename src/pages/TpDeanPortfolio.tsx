@@ -44,7 +44,7 @@ function Notices({ data }: { data: DtPortfolioData }) {
         <Notice tone="warn">Saved prices could not be loaded. Values show N/A.</Notice>
       )}
       {spxUnavailable && (
-        <Notice tone="warn">S&amp;P 500 prices could not be loaded. Sub-graph 1 is unavailable.</Notice>
+        <Notice tone="warn">S&amp;P 500 prices could not be loaded. S&amp;P 500 performance and price are unavailable.</Notice>
       )}
       {missing.length > 0 && (
         <Notice tone="warn">
