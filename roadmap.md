@@ -15,6 +15,7 @@
 - [x] Change the portfolio and cash lines to black
 - [x] Rename the middle cash zone to Cautious and fix its axis at 0–100%
 - [x] Add the sheet's S&P 500 Total Return series as Sub-graph 1 between performance and Cash Sub-graph 2
+- [x] Switch Sub-graph 1 to SPX daily closes from Foundation Macro `/v1/prices` (`entity_type=index`, no `basis`)
 - [x] Verify white backgrounds on shared JPG chart exports
 - [x] Run tests, design check, and visual/export verification for the completed changes
 

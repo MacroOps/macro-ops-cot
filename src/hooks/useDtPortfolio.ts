@@ -5,6 +5,7 @@ import { outsetaEdgePostStatus } from "@/lib/outseta/edge";
 import type { DtDay, DtTransaction } from "../../supabase/functions/_shared/dt-portfolio/parse";
 import type { DtHolding, DtMismatch } from "../../supabase/functions/_shared/dt-portfolio/holdings";
 import type { DtPerformance, DtRealized, DtUnrealized, DtSectorRow } from "../../supabase/functions/_shared/dt-portfolio/metrics";
+import type { SpxPrice } from "../../supabase/functions/_shared/dt-portfolio/spx-prices";
 
 /** Phase 3 metrics. Absent until dt-portfolio-read is redeployed with them. */
 export type DtMetrics = {
@@ -17,6 +18,9 @@ export type DtMetrics = {
 export type DtPortfolioData = {
   series: DtDay[];
   seriesAsOf: string | null;
+  /** S&P 500 daily closes from the Foundation Macro API. */
+  spxPrices?: SpxPrice[];
+  spxPricesStatus?: "ok" | "unavailable";
   metrics?: DtMetrics;
   holdings: DtHolding[];
   mismatches: DtMismatch[];

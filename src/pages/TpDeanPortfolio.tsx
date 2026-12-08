@@ -38,11 +38,15 @@ function Notice({ tone, children }: { tone: "info" | "warn"; children: ReactNode
 /** Warnings only (in boxes). The as-of dates are shown under the page title. */
 function Notices({ data }: { data: DtPortfolioData }) {
   const missing = data.missingPrices ?? [];
-  if (data.pricesStatus !== "unavailable" && missing.length === 0) return null;
+  const spxUnavailable = data.spxPricesStatus === "unavailable";
+  if (data.pricesStatus !== "unavailable" && missing.length === 0 && !spxUnavailable) return null;
   return (
     <div className="px-4 pt-4 space-y-2">
       {data.pricesStatus === "unavailable" && (
         <Notice tone="warn">Saved prices could not be loaded. Values show N/A.</Notice>
+      )}
+      {spxUnavailable && (
+        <Notice tone="warn">S&amp;P 500 prices could not be loaded. Sub-graph 1 is unavailable.</Notice>
       )}
       {missing.length > 0 && (
         <Notice tone="warn">
@@ -157,7 +161,7 @@ function PortfolioBody({ data, showAmounts }: { data: DtPortfolioData; showAmoun
       <StatGrid data={data} showAmounts={showAmounts} />
       <div className="px-4 pb-4 space-y-4">
         <DtPortfolioChart series={data.series} asOf={data.seriesAsOf} />
-        <DtSpxChart series={data.series} />
+        <DtSpxChart prices={data.spxPrices ?? []} />
         <DtCashChart series={data.series} />
         <DtSectorTable rows={data.metrics?.sectors.rows} pricedUsd={data.metrics?.sectors.pricedUsd} showAmounts={showAmounts} />
         <DtHoldingsTable holdings={data.holdings} showAmounts={showAmounts} />

@@ -1,6 +1,7 @@
 // View helpers for DT Portfolio: rebasing the chart series and ordering the positions table.
 import type { DtDay, DtTransaction } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
+import type { SpxPrice } from "../../../supabase/functions/_shared/dt-portfolio/spx-prices";
 import { fmtDateShort } from "./format";
 
 export type RebasedPoint = { date: string; label: string; portfolio: number | null; spx: number | null };
@@ -30,13 +31,11 @@ export function cashZone(pct: number): CashZone {
   return "CAUTIOUS";
 }
 
-export type SpxPoint = { date: string; label: string; spxTr: number };
+export type SpxPricePoint = { date: string; label: string; close: number };
 
-/** Raw S&P 500 Total Return Index levels, without rebasing. */
-export function spxPoints(series: DtDay[]): SpxPoint[] {
-  return series
-    .filter((d): d is DtDay & { spxTr: number } => d.spxTr !== null)
-    .map((d) => ({ date: d.date, label: fmtDateShort(d.date), spxTr: d.spxTr }));
+/** S&P 500 daily closing prices, without rebasing. */
+export function spxPricePoints(prices: SpxPrice[]): SpxPricePoint[] {
+  return prices.map((d) => ({ date: d.date, label: fmtDateShort(d.date), close: d.close }));
 }
 
 export type CashPoint = { date: string; label: string; cashPct: number };

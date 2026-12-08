@@ -16,6 +16,7 @@ import {
 } from "../_shared/dt-portfolio/metrics.ts";
 import { loadDtSheets } from "../_shared/dt-portfolio/sheet.ts";
 import { refreshPricesIfDue } from "../_shared/dt-portfolio/prices.ts";
+import { fetchSpxPrices, type SpxPrice } from "../_shared/dt-portfolio/spx-prices.ts";
 import {
   closesAtCommonDate,
   KEEP_DAYS,
@@ -64,6 +65,26 @@ Deno.serve(async (req) => {
     return json({ error: "The portfolio sheet has an unexpected format" }, 502);
   }
 
+  // Match the chart to the sheet's date range. Do not pass basis=split_adjusted:
+  // the Foundation Macro API materializes SPX index closes only without it.
+  let spxPrices: SpxPrice[] = [];
+  let spxPricesStatus: "ok" | "unavailable" = "unavailable";
+  const spxStart = series[0]?.date;
+  const spxEnd = series.at(-1)?.date;
+  if (spxStart && spxEnd) {
+    try {
+      spxPrices = await fetchSpxPrices({
+        baseUrl: Deno.env.get("MACRO_OPS_API_URL") ?? "",
+        apiKey: Deno.env.get("MACRO_OPS_API_KEY") ?? "",
+        start: spxStart,
+        end: spxEnd,
+      });
+      if (spxPrices.length) spxPricesStatus = "ok";
+    } catch (e) {
+      console.error("dt-portfolio-read SPX prices", (e as Error)?.message);
+    }
+  }
+
   const now = new Date();
   const symbols = symbolsToPrice(rebuilt.holdings);
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -103,6 +124,8 @@ Deno.serve(async (req) => {
     // Daily value, S&P 500 TR and cash % (cashPct null = N/A).
     series,
     seriesAsOf: series.at(-1)?.date ?? null,
+    spxPrices,
+    spxPricesStatus,
     // Phase 3 metrics. Performance comes from the sheet series; P&L and sectors use priced
     // holdings only (unpriced ones are listed in unrealized.unpricedSymbols).
     metrics: {
