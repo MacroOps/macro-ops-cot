@@ -79,14 +79,14 @@ const Level = ({ v }: { v: number | null }) =>
   v === null ? <span className="text-muted-foreground">—</span> : <span className="tabular-nums">{Math.round(v)}</span>;
 
 function Row({ r, loading }: { r: View; loading: boolean }) {
-  const c = "px-1.5 py-1.5";
-  const n = "px-1.5 py-1.5 text-right";
+  const c = "px-1.5 py-1.5 text-center";
+  const n = "px-1.5 py-1.5 text-center";
   return (
     <tr className="border-t border-border/50 hover:bg-muted/30">
-      <td className={cn(c, "font-medium")}>{r.symbol}</td>
-      <td className={cn(c, "max-w-[160px] min-[1800px]:max-w-[260px] truncate")} title={r.name}>{r.name || "—"}</td>
-      <td className={cn(c, "text-[10px] text-muted-foreground whitespace-nowrap")}>{r.group || "—"}</td>
-      <td className={cn(c, "max-w-[180px] min-[1800px]:max-w-[320px] truncate text-[10px] text-muted-foreground")} title={r.subGroup}>{r.subGroup || "—"}</td>
+      <td className={cn(c, "text-left font-medium")}>{r.symbol}</td>
+      <td className={cn(c, "max-w-[160px] min-[1800px]:max-w-[260px] truncate text-left")} title={r.name}>{r.name || "—"}</td>
+      <td className={cn(c, "text-left text-[10px] text-muted-foreground whitespace-nowrap")}>{r.group || "—"}</td>
+      <td className={cn(c, "max-w-[180px] min-[1800px]:max-w-[320px] truncate text-left text-[10px] text-muted-foreground")} title={r.subGroup}>{r.subGroup || "—"}</td>
       <td className={n}><Level v={r.lt.trend} /></td>
       <td className={n}><Level v={r.lt.relative} /></td>
       <td className={c}><SignalBadge value={badge(r.lt.signal)} /></td>
@@ -141,9 +141,9 @@ export function DualTrendTable({ section }: { section: DualTrendSection }) {
   const bullLT = rows.filter((r) => r.lt.signal === "Bullish").length;
   const bullST = rows.filter((r) => r.st.signal === "Bullish").length;
 
-  const th = (label: string, key: SortKey, align: "left" | "right" = "left", extra = "") => (
+  const th = (label: string, key: SortKey, align: "left" | "center" = "left", extra = "") => (
     <th
-      className={cn("px-1.5 py-1 font-medium cursor-pointer select-none whitespace-nowrap", align === "right" ? "text-right" : "text-left", extra)}
+      className={cn("px-1.5 py-1 font-medium cursor-pointer select-none whitespace-nowrap", align === "center" ? "text-center" : "text-left", extra)}
       onClick={() => setSort((s) => ({ key, dir: s.key === key && s.dir === "asc" ? "desc" : "asc" }))}
     >
       {label}{sort.key === key ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}
@@ -204,20 +204,20 @@ export function DualTrendTable({ section }: { section: DualTrendSection }) {
                 {th("Name", "name")}
                 {th(groupLabel, "group")}
                 {th(subLabel, "subGroup")}
-                {th("LT Trend", "ltTrend", "right")}
-                {th("LT Relative", "ltRelative", "right")}
-                {th("LT Signal", "ltSignal")}
-                {th("LT Signal Date", "ltStart")}
-                {th("LT Days", "ltDays", "right")}
-                {th("LT Return", "ltRet", "right")}
-                {th("LT Net", "ltNet", "right")}
-                {th("ST Trend", "stTrend", "right", "border-l border-border/50")}
-                {th("ST Relative", "stRelative", "right")}
-                {th("ST Signal", "stSignal")}
-                {th("ST Signal Date", "stStart")}
-                {th("ST Days", "stDays", "right")}
-                {th("ST Return", "stRet", "right")}
-                {th("ST Net", "stNet", "right")}
+                {th("LT Trend", "ltTrend", "center")}
+                {th("LT Relative", "ltRelative", "center")}
+                {th("LT Signal", "ltSignal", "center")}
+                {th("LT Signal Date", "ltStart", "center")}
+                {th("LT Days", "ltDays", "center")}
+                {th("LT Return", "ltRet", "center")}
+                {th("LT Net", "ltNet", "center")}
+                {th("ST Trend", "stTrend", "center", "border-l border-border/50")}
+                {th("ST Relative", "stRelative", "center")}
+                {th("ST Signal", "stSignal", "center")}
+                {th("ST Signal Date", "stStart", "center")}
+                {th("ST Days", "stDays", "center")}
+                {th("ST Return", "stRet", "center")}
+                {th("ST Net", "stNet", "center")}
               </tr>
             </thead>
             <tbody>

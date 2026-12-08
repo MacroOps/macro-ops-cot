@@ -7,19 +7,19 @@ function Row({ r, emphasis }: { r: SectorOverviewRow; emphasis?: boolean }) {
   return (
     <tr className={cn("border-t border-border/50", emphasis && "bg-muted/30 font-semibold border-b-2 border-border")}>
       <td className="py-1.5 pl-2 text-left">{r.name}</td>
-      <td className="py-1.5 text-right tabular-nums">{r.total}</td>
-      <td className="py-1.5 text-right tabular-nums text-success">{r.bullishLT}</td>
-      <td className="py-1.5 text-right tabular-nums">{r.pctBullishLT}%</td>
-      <td className="py-1.5 text-right"><DeltaCell value={r.bullishLTChg || null} /></td>
-      <td className="py-1.5 text-right tabular-nums text-destructive">{r.bearishLT}</td>
-      <td className="py-1.5 text-right tabular-nums">{r.pctBearishLT}%</td>
-      <td className="py-1.5 text-right"><DeltaCell value={r.bearishLTChg || null} /></td>
-      <td className="py-1.5 text-right tabular-nums text-success">{r.bullishST}</td>
-      <td className="py-1.5 text-right tabular-nums">{r.pctBullishST}%</td>
-      <td className="py-1.5 text-right"><DeltaCell value={r.bullishSTChg || null} /></td>
-      <td className="py-1.5 text-right tabular-nums text-destructive">{r.bearishST}</td>
-      <td className="py-1.5 text-right tabular-nums">{r.pctBearishST}%</td>
-      <td className="py-1.5 text-right pr-2"><DeltaCell value={r.bearishSTChg || null} /></td>
+      <td className="py-1.5 text-center tabular-nums">{r.total}</td>
+      <td className="py-1.5 text-center tabular-nums text-success">{r.bullishLT}</td>
+      <td className="py-1.5 text-center tabular-nums">{r.pctBullishLT}%</td>
+      <td className="py-1.5 text-center"><DeltaCell value={r.bullishLTChg || null} /></td>
+      <td className="py-1.5 text-center tabular-nums text-destructive">{r.bearishLT}</td>
+      <td className="py-1.5 text-center tabular-nums">{r.pctBearishLT}%</td>
+      <td className="py-1.5 text-center"><DeltaCell value={r.bearishLTChg || null} /></td>
+      <td className="py-1.5 text-center tabular-nums text-success">{r.bullishST}</td>
+      <td className="py-1.5 text-center tabular-nums">{r.pctBullishST}%</td>
+      <td className="py-1.5 text-center"><DeltaCell value={r.bullishSTChg || null} /></td>
+      <td className="py-1.5 text-center tabular-nums text-destructive">{r.bearishST}</td>
+      <td className="py-1.5 text-center tabular-nums">{r.pctBearishST}%</td>
+      <td className="py-1.5 text-center pr-2"><DeltaCell value={r.bearishSTChg || null} /></td>
     </tr>
   );
 }
@@ -47,19 +47,19 @@ export function SectorOverviewTable({ index = "SPX" }: { index?: IndexCode }) {
             <thead className="text-[9px] uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="text-left py-1 pl-2 font-medium">Sector</th>
-                <th className="text-right py-1 font-medium">Total</th>
-                <th className="text-right py-1 font-medium"># Bullish LT</th>
-                <th className="text-right py-1 font-medium">% Bullish LT</th>
-                <th className="text-right py-1 font-medium">5-Day Chg</th>
-                <th className="text-right py-1 font-medium"># Bearish LT</th>
-                <th className="text-right py-1 font-medium">% Bearish LT</th>
-                <th className="text-right py-1 font-medium">5-Day Chg</th>
-                <th className="text-right py-1 font-medium"># Bullish ST</th>
-                <th className="text-right py-1 font-medium">% Bullish ST</th>
-                <th className="text-right py-1 font-medium">5-Day Chg</th>
-                <th className="text-right py-1 font-medium"># Bearish ST</th>
-                <th className="text-right py-1 font-medium">% Bearish ST</th>
-                <th className="text-right py-1 font-medium pr-2">5-Day Chg</th>
+                <th className="text-center py-1 font-medium">Total</th>
+                <th className="text-center py-1 font-medium"># Bullish LT</th>
+                <th className="text-center py-1 font-medium">% Bullish LT</th>
+                <th className="text-center py-1 font-medium">5-Day Chg</th>
+                <th className="text-center py-1 font-medium"># Bearish LT</th>
+                <th className="text-center py-1 font-medium">% Bearish LT</th>
+                <th className="text-center py-1 font-medium">5-Day Chg</th>
+                <th className="text-center py-1 font-medium"># Bullish ST</th>
+                <th className="text-center py-1 font-medium">% Bullish ST</th>
+                <th className="text-center py-1 font-medium">5-Day Chg</th>
+                <th className="text-center py-1 font-medium"># Bearish ST</th>
+                <th className="text-center py-1 font-medium">% Bearish ST</th>
+                <th className="text-center py-1 font-medium pr-2">5-Day Chg</th>
               </tr>
             </thead>
             <tbody>
