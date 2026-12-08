@@ -393,3 +393,17 @@
   min-height: 0;
   height: auto !important;
 }
+/* Stacked panes with a fixed on-screen height: in an export they share the spare height by
+ * weight (--export-grow) instead, so the chart reaches the bottom of the image. */
+[data-exporting] [data-export-grow] {
+  display: flex;
+  flex-direction: column;
+  flex: var(--export-grow, 1) 1 0px;
+  min-height: 0;
+  height: auto !important;
+}
+[data-exporting] [data-export-grow] > [data-chart-remount] > .recharts-responsive-container {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto !important;
+}

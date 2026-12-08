@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceArea, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartExportButton } from "@/components/charts/ChartExportButton";
 import { ResponsiveContainer } from "@/components/charts/ResponsiveContainer";
@@ -32,6 +32,14 @@ const GRID = "hsl(var(--chart-grid))";
 const Y_WIDTH = 48;
 const MARGIN = { top: 4, right: 0, bottom: 0, left: 0 };
 const X_AXIS_HEIGHT = 24;
+
+/**
+ * In a JPG export the panes share the spare image height in the same proportions they have on
+ * screen (see `[data-export-grow]` in index.css), so the chart fills the frame at every size.
+ */
+function exportGrow(weight: number): CSSProperties {
+  return { "--export-grow": weight } as CSSProperties;
+}
 
 type PaneValueKey = "portfolio" | "spx" | "close" | "cashPct";
 
@@ -76,7 +84,7 @@ function Pane({
   children?: ReactNode;
 }) {
   return (
-    <div style={{ height: height + (showXAxis ? X_AXIS_HEIGHT : 0) }}>
+    <div data-export-grow="" style={{ height: height + (showXAxis ? X_AXIS_HEIGHT : 0), ...exportGrow(height) }}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={rows} syncId={SPX_CASH_SYNC_ID} margin={MARGIN}>
           <CartesianGrid stroke={GRID} vertical={false} />
@@ -123,7 +131,7 @@ function PortfolioPerformanceChart({ rows }: { rows: PanePoint[] }) {
             <span style={{ color: COMPARISON }}>S&amp;P 500 {fmtPct(spx, { sign: true })}</span>
           </span>
         </PaneLabel>
-        <div style={{ height: 300 + X_AXIS_HEIGHT }}>
+        <div data-export-grow="" style={{ height: 300 + X_AXIS_HEIGHT }}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={rows} syncId={PERFORMANCE_SYNC_ID} margin={MARGIN}>
               <CartesianGrid stroke={GRID} vertical={false} />
@@ -177,12 +185,12 @@ function SpxCashChart({ rows }: { rows: PanePoint[] }) {
             tooltip={<HudTooltip format={(v: number) => fmtNum(v)} />}
           />
         ) : (
-          <div className="flex items-center justify-center text-xs text-muted-foreground" style={{ height: 240 }}>
+          <div data-export-grow="" className="flex items-center justify-center text-xs text-muted-foreground" style={{ height: 240, ...exportGrow(240) }}>
             S&amp;P 500 price data is unavailable.
           </div>
         )}
 
-        <div className="border-t border-chart-grid">
+        <div className="border-t border-chart-grid" data-export-grow="" style={exportGrow(140)}>
           <PaneLabel
             title="Cash level — % of portfolio"
             value={cash !== null ? `${cash.toFixed(2)}% · ${cashZone(cash)}` : null}

@@ -1,5 +1,5 @@
 import { CHART_TICK, CHART_TOOLTIP_STYLE } from "@/lib/chartTheme";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/hud/AppShell";
 import { PageHeader } from "@/components/hud/PageHeader";
 import { usePortfolioSnapshot } from "@/hooks/usePortfolioSnapshot";
@@ -220,7 +220,17 @@ export default function Portfolio() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 p-3">
             <ChartPanel
               title={`YTD Return ${year}`}
-              sub={latestStat ? `As of ${latestStat.date} · ${fp(latestStat.ytd)}` : "No series"}
+              sub={
+                latestStat ? (
+                  <>
+                    {/* The export heading already carries the date, so only the return is kept there. */}
+                    <span data-export-ignore="">As of {latestStat.date} · </span>
+                    {fp(latestStat.ytd)}
+                  </>
+                ) : (
+                  "No series"
+                )
+              }
               data={ytdSeries}
               pad={false}
             />
@@ -323,7 +333,7 @@ function ChartPanel({
   pad,
 }: {
   title: string;
-  sub: string;
+  sub: ReactNode;
   data: Array<{ date: string; ytd: number }>;
   pad: boolean;
 }) {
