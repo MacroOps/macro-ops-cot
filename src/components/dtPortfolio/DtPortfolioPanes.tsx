@@ -5,7 +5,7 @@ import { ResponsiveContainer } from "@/components/charts/ResponsiveContainer";
 import { HudTooltip } from "@/components/charts/HudChartPrimitives";
 import type { DtDay } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 import type { SpxPrice } from "../../../supabase/functions/_shared/dt-portfolio/spx-prices";
-import { fmtNum } from "@/lib/dtPortfolio/format";
+import { fmtNum, fmtPct } from "@/lib/dtPortfolio/format";
 import {
   CASH_BEARISH_MIN,
   CASH_BULLISH_MAX,
@@ -117,10 +117,10 @@ function PortfolioPerformanceChart({ rows }: { rows: PanePoint[] }) {
         <ChartExportButton title="DT Portfolio Performance" asOf={asOf} />
       </div>
       <div className="px-3 pb-3" data-chart-body="">
-        <PaneLabel title="Rate of return — base 100 at 12/31/2025">
+        <PaneLabel title="Rate of return — since 12/31/2025">
           <span className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
-            <span style={{ color: INK }}>Portfolio {portfolio !== null ? portfolio.toFixed(2) : "N/A"}</span>
-            <span style={{ color: COMPARISON }}>S&amp;P 500 {spx !== null ? spx.toFixed(2) : "N/A"}</span>
+            <span style={{ color: INK }}>Portfolio {fmtPct(portfolio, { sign: true })}</span>
+            <span style={{ color: COMPARISON }}>S&amp;P 500 {fmtPct(spx, { sign: true })}</span>
           </span>
         </PaneLabel>
         <div style={{ height: 300 + X_AXIS_HEIGHT }}>
@@ -140,9 +140,9 @@ function PortfolioPerformanceChart({ rows }: { rows: PanePoint[] }) {
                 width={Y_WIDTH}
                 tick={AXIS_TICK}
                 stroke={GRID}
-                tickFormatter={(v: number) => v.toFixed(0)}
+                tickFormatter={(v: number) => `${v.toFixed(0)}%`}
               />
-              <Tooltip content={<HudTooltip format={(v: number) => v.toFixed(2)} /> as never} />
+              <Tooltip content={<HudTooltip unit="%" format={(v: number) => v.toFixed(2)} /> as never} />
               <Line type="monotone" dataKey="portfolio" name="Portfolio" stroke={INK} strokeWidth={1.6} dot={false} connectNulls />
               <Line type="monotone" dataKey="spx" name="S&P 500" stroke={COMPARISON} strokeWidth={1.4} dot={false} connectNulls />
             </LineChart>

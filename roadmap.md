@@ -21,6 +21,7 @@
 - [x] Run tests, design check, and visual/export verification for the completed changes
 - [x] Split portfolio performance from the S&P 500 price/cash panel into two separately exported charts
 - [x] Add dark red S&P 500 performance to the portfolio performance chart and verify the new layout
+- [x] Show portfolio and S&P 500 performance as percentage returns instead of base-100 index values
 
 ## Major dependency upgrades — ON HOLD (Nov 25)
 - [x] Step 1: remove zod + @hookform/resolvers (zod advisory cleared; 22 advisories open)

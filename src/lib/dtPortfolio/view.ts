@@ -57,7 +57,7 @@ export type PanePoint = {
 };
 
 /**
- * One row per date for the charts. Portfolio and S&P 500 performance are each rebased to 100 at
+ * One row per date for the charts. Portfolio and S&P 500 performance are percentage returns from
  * their first available value on or after the sheet's first valued day. S&P 500 closes and cash
  * retain their raw values. Dates come from both sources; a missing value is null.
  */
@@ -80,14 +80,14 @@ export function panePoints(series: DtDay[], prices: SpxPrice[]): PanePoint[] {
   for (const d of series) {
     if (d.date < first.date || (d.value === null && d.cashPct === null)) continue;
     const r = row(d.date);
-    r.portfolio = d.value !== null ? (d.value / base) * 100 : null;
+    r.portfolio = d.value !== null ? ((d.value / base) - 1) * 100 : null;
     r.cashPct = d.cashPct;
   }
   for (const p of prices) {
     if (p.date < first.date) continue;
     const r = row(p.date);
     r.close = p.close;
-    r.spx = spxBase ? (p.close / spxBase) * 100 : null;
+    r.spx = spxBase ? ((p.close / spxBase) - 1) * 100 : null;
   }
   return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
