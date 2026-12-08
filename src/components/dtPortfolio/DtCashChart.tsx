@@ -13,11 +13,11 @@ import {
   type CashZone,
 } from "@/lib/dtPortfolio/view";
 
-// Zone colors follow the signal rules in AGENTS.md: BULLISH green, BEARISH red, NEUTRAL gray.
-const ZONES: Array<{ zone: CashZone; y1: number; y2: (top: number) => number; fill: string; ink: string; range: string }> = [
-  { zone: "BULLISH", y1: 0, y2: () => CASH_BULLISH_MAX, fill: "hsl(var(--success) / 0.10)", ink: "hsl(var(--success))", range: `≤ ${CASH_BULLISH_MAX}%` },
-  { zone: "NEUTRAL", y1: CASH_BULLISH_MAX, y2: () => CASH_BEARISH_MIN, fill: "hsl(var(--chart-grid) / 0.35)", ink: "hsl(var(--chart-axis))", range: `${CASH_BULLISH_MAX}–${CASH_BEARISH_MIN}%` },
-  { zone: "BEARISH", y1: CASH_BEARISH_MIN, y2: (top) => top, fill: "hsl(var(--destructive) / 0.10)", ink: "hsl(var(--destructive))", range: `≥ ${CASH_BEARISH_MIN}%` },
+// Zone colors follow the signal rules in AGENTS.md: BULLISH green, BEARISH red, CAUTIOUS gray.
+const ZONES: Array<{ zone: CashZone; y1: number; y2: number; fill: string; ink: string; range: string }> = [
+  { zone: "BULLISH", y1: 0, y2: CASH_BULLISH_MAX, fill: "hsl(var(--success) / 0.10)", ink: "hsl(var(--success))", range: `≤ ${CASH_BULLISH_MAX}%` },
+  { zone: "CAUTIOUS", y1: CASH_BULLISH_MAX, y2: CASH_BEARISH_MIN, fill: "hsl(var(--chart-grid) / 0.35)", ink: "hsl(var(--chart-axis))", range: `${CASH_BULLISH_MAX}–${CASH_BEARISH_MIN}%` },
+  { zone: "BEARISH", y1: CASH_BEARISH_MIN, y2: 100, fill: "hsl(var(--destructive) / 0.10)", ink: "hsl(var(--destructive))", range: `≥ ${CASH_BEARISH_MIN}%` },
 ];
 
 /** Cash as a percent of the portfolio, day by day, from the sheet. */
@@ -25,9 +25,6 @@ export function DtCashChart({ series }: { series: DtDay[] }) {
   const rows = useMemo(() => cashPoints(series), [series]);
   const latest = rows.length ? rows[rows.length - 1] : null;
   const asOf = latest?.date ?? null;
-  // Top of the axis: at least 60%, so the BEARISH band is visible even when empty.
-  const maxCash = rows.reduce((m, r) => Math.max(m, r.cashPct), 0);
-  const top = Math.max(60, Math.ceil(maxCash / 10) * 10);
 
   return (
     <div className="hud-chart" data-chart-export="">
@@ -45,7 +42,7 @@ export function DtCashChart({ series }: { series: DtDay[] }) {
       <div className="p-3">
         <ChartLegend
           className="mb-2"
-          items={[{ label: "Cash % of portfolio", color: "hsl(var(--chart-halo))" }]}
+          items={[{ label: "Cash % of portfolio", color: "hsl(var(--chart-ink))" }]}
         />
         <div className="flex flex-wrap gap-3 text-[10px] text-muted-foreground mb-2">
           {ZONES.map((z) => (
@@ -64,7 +61,7 @@ export function DtCashChart({ series }: { series: DtDay[] }) {
                 <ReferenceArea
                   key={z.zone}
                   y1={z.y1}
-                  y2={z.y2(top)}
+                  y2={z.y2}
                   fill={z.fill}
                   stroke="none"
                   ifOverflow="extendDomain"
@@ -72,14 +69,14 @@ export function DtCashChart({ series }: { series: DtDay[] }) {
               ))}
               <XAxis dataKey="label" minTickGap={48} tick={{ fontSize: 10, fill: "hsl(var(--chart-axis))" }} stroke="hsl(var(--chart-grid))" />
               <YAxis
-                domain={[0, top]}
+                domain={[0, 100]}
                 width={44}
                 tick={{ fontSize: 10, fill: "hsl(var(--chart-axis))" }}
                 stroke="hsl(var(--chart-grid))"
                 tickFormatter={(v: number) => `${v.toFixed(0)}%`}
               />
               <Tooltip content={<HudTooltip unit="%" format={(v: number) => v.toFixed(2)} />} />
-              <Line type="monotone" dataKey="cashPct" name="Cash" stroke="hsl(var(--chart-halo))" strokeWidth={1.75} dot={false} />
+              <Line type="monotone" dataKey="cashPct" name="Cash" stroke="hsl(var(--chart-ink))" strokeWidth={1.75} dot={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>

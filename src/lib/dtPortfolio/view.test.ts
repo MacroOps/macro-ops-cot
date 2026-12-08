@@ -9,10 +9,10 @@ describe("cashZone", () => {
     expect(cashZone(50)).toBe("BEARISH");
   });
 
-  it("is NEUTRAL strictly between 20 and 50", () => {
-    expect(cashZone(20.01)).toBe("NEUTRAL");
-    expect(cashZone(38.85)).toBe("NEUTRAL");
-    expect(cashZone(49.99)).toBe("NEUTRAL");
+  it("is CAUTIOUS strictly between 20 and 50", () => {
+    expect(cashZone(20.01)).toBe("CAUTIOUS");
+    expect(cashZone(38.85)).toBe("CAUTIOUS");
+    expect(cashZone(49.99)).toBe("CAUTIOUS");
   });
 
   it("is BULLISH below 20 and BEARISH above 50, with no gaps", () => {

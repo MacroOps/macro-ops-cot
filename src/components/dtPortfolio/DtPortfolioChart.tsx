@@ -20,7 +20,7 @@ export function DtPortfolioChart({ series, asOf }: { series: DtDay[]; asOf: stri
         <ChartLegend
           className="mb-2"
           items={[
-            { label: "Portfolio", color: "hsl(var(--chart-halo))" },
+            { label: "Portfolio", color: "hsl(var(--chart-ink))" },
             { label: "S&P 500 TR", color: "hsl(var(--chart-axis))" },
           ]}
         />
@@ -37,7 +37,7 @@ export function DtPortfolioChart({ series, asOf }: { series: DtDay[]; asOf: stri
                 tickFormatter={(v: number) => v.toFixed(0)}
               />
               <Tooltip content={<HudTooltip format={(v: number) => v.toFixed(2)} />} />
-              <Line type="monotone" dataKey="portfolio" name="Portfolio" stroke="hsl(var(--chart-halo))" strokeWidth={1.75} dot={false} connectNulls />
+              <Line type="monotone" dataKey="portfolio" name="Portfolio" stroke="hsl(var(--chart-ink))" strokeWidth={1.75} dot={false} connectNulls />
               <Line type="monotone" dataKey="spx" name="S&P 500 TR" stroke="hsl(var(--chart-axis))" strokeWidth={1.25} strokeDasharray="4 3" dot={false} connectNulls />
             </LineChart>
           </ResponsiveContainer>

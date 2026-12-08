@@ -11,6 +11,13 @@
 - [x] Sector breadth on S&P 500/400/600 with index total row
 - [x] Remove x10 trend scaling (incl. TPMR Overview); paginate every /v1/signal list call
 
+## DT Portfolio chart updates (Dec 8)
+- [x] Change the portfolio and cash lines to black
+- [x] Rename the middle cash zone to Cautious and fix its axis at 0–100%
+- [ ] Add the S&P 500 sub-graph above Cash (placement confirmed; waiting for series choice, Yahoo price history available)
+- [x] Verify white backgrounds on shared JPG chart exports
+- [x] Run tests, design check, and visual/export verification for the completed changes
+
 ## Major dependency upgrades — ON HOLD (Nov 25)
 - [x] Step 1: remove zod + @hookform/resolvers (zod advisory cleared; 22 advisories open)
 - [ ] Step 2: Vite 8 + Vitest 5 — reverted; blocked on production build failing on the canonical link in index.html (config-only plugin tested and works)
