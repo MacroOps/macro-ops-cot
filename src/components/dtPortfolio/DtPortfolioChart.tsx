@@ -13,15 +13,14 @@ export function DtPortfolioChart({ series, asOf }: { series: DtDay[]; asOf: stri
   return (
     <div className="hud-chart" data-chart-export="">
       <div className="hud-chart-header px-3 py-2 flex items-center justify-between gap-2">
-        <span className="hud-label">Portfolio vs S&amp;P 500 TR · base 100 at 12/31/2025</span>
-        <ChartExportButton title="DT Portfolio vs S&P 500 TR" asOf={asOf} />
+        <span className="hud-label">Portfolio performance · base 100 at 12/31/2025</span>
+        <ChartExportButton title="DT Portfolio Performance" asOf={asOf} />
       </div>
       <div className="p-3">
         <ChartLegend
           className="mb-2"
           items={[
             { label: "Portfolio", color: "hsl(var(--chart-ink))" },
-            { label: "S&P 500 TR", color: "hsl(var(--chart-axis))" },
           ]}
         />
         <div style={{ height: 280 }} data-chart-body="">
@@ -38,7 +37,6 @@ export function DtPortfolioChart({ series, asOf }: { series: DtDay[]; asOf: stri
               />
               <Tooltip content={<HudTooltip format={(v: number) => v.toFixed(2)} />} />
               <Line type="monotone" dataKey="portfolio" name="Portfolio" stroke="hsl(var(--chart-ink))" strokeWidth={1.75} dot={false} connectNulls />
-              <Line type="monotone" dataKey="spx" name="S&P 500 TR" stroke="hsl(var(--chart-axis))" strokeWidth={1.25} strokeDasharray="4 3" dot={false} connectNulls />
             </LineChart>
           </ResponsiveContainer>
         </div>
