@@ -2,72 +2,78 @@
 
 ## Where things stand (checked today, 12/07/26 close)
 
-- The daily job saves index members with an empty name and sub-industry (503 + 400 + 604 rows, all empty). The page fills both from two fixed lists inside the app, which is why new additions show blank.
-- 24 members are blank today: 16 in the S&P 500, 3 in the S&P 400, 5 in the S&P 600 (same 24 as before).
-- The page's reader already returns a saved name and sub-industry when they exist, so nothing has to change there.
+- The daily job saves index members with an empty name and sub-industry (1,503 symbols, all empty). The page fills both from two fixed lists inside the app, which is why new additions show blank.
+- 24 members are blank today: 16 in the S&P 500, 3 in the S&P 400, 5 in the S&P 600.
+- The page's reader already returns a saved name and sub-industry when they exist, so it needs no change.
 
 ## Sources compared
 
-All tested live today against the current members, except the two marked "not tested".
+Tested live today against all 1,503 current members unless marked.
 
-| Source | Name | GICS Sub-Industry | Covers the 24 blanks | Cost | Reliability | Terms of use |
+| Source | Name | GICS Sub-Industry | Covers the 24 blanks | Sector agrees with our API | Cost | Terms of use |
 |---|---|---|---|---|---|---|
-| Macro Ops API (our feed) | no | no (sector only) | 0 | none extra | same as today | already ours |
-| Wikipedia index lists (S&P 500 / 400 / 600 pages) | yes | yes, real GICS labels | **19 of 24** (16/16, 3/3, 0/5) | free | 500 and 400 lists matched our members exactly (503/503, 400/400). The 600 list is out of date: 26 of our 604 members missing | reuse allowed, including commercial, with credit (CC BY-SA) |
-| SEC company list (official) | yes, legal name | no | name 24 of 24, sub-industry 0 | free | official, updated daily | public domain; asks for a contact in the request and a modest request rate |
-| SPDR fund holdings files (SPY / MDY / SPSM) | yes | no (sector only) | name 23 of 24 | free | daily, but fund holdings are not exactly the index | site terms restrict automated reuse |
-| iShares fund holdings files | yes | no (sector only) | not usable | free | automated download was refused in my test | site terms restrict automated reuse |
-| Yahoo Finance | yes | no, its own industry labels, not GICS | not tested | free | unofficial, breaks without notice | terms forbid automated use |
-| Paid data vendor (EODHD, FMP and similar) | yes | EODHD advertises GICS fields; FMP uses its own labels | not tested, needs an account | monthly subscription | commercial service | allowed under their licence |
-| S&P Global directly | yes | yes, the authoritative source | not tested | enterprise licence | best | licensed |
+| **EODHD** (your account) | yes | yes, GICS fields | **24 of 24, both fields** | **1,500 of 1,503** | your existing subscription; about 10 credits per symbol looked up | allowed under your EODHD licence; check that your plan covers showing the data to customers |
+| Wikipedia index lists | yes | yes | 19 of 24 (none of the five S&P 600 additions) | 1,444 of 1,479 | free | reuse allowed with credit |
+| SEC company list | legal name only | no | name 24 of 24, sub-industry 0 | no sector | free | public domain |
+| SPDR fund holdings files | yes | no | name 23 of 24 | not checked | free | site terms restrict automated reuse |
+| iShares fund holdings files | yes | no | download refused in my test | not checked | free | site terms restrict automated reuse |
+| Yahoo Finance | yes | no, own labels, not GICS | not tested | not tested | free | terms forbid automated use |
+| FMP | yes | own labels, not GICS | not tested (not connected) | not tested | subscription | licence |
+| Macro Ops API (our feed) | no | no | 0 | n/a | none | ours |
 
-Accuracy check on Wikipedia: its sector agrees with our API's sector for 1,444 of 1,479 members compared (35 differ, 2.4%). Its sub-industry differs from our fixed lists for 53 symbols; a few of those are footnote marks that need stripping, the rest are real differences (reclassifications or errors on either side).
+EODHD details:
+
+- All 1,503 members returned a name and a sub-industry; every record was refreshed by EODHD on 12/07.
+- Sector differs from our API for only three symbols: AMR, APP, TTD.
+- Reliability: the first key was rejected; with the corrected key all 1,503 lookups succeeded in under two minutes with no failures.
+
+Two things you should know before relying on it:
+
+- **Sub-industry does not always match what the app shows today.** EODHD differs from the fixed lists for 155 of 1,480 symbols (about 10%), and from Wikipedia for 198 of 1,479. Examples: ACAD Pharmaceuticals vs Biotechnology, BRK-B Multi-Sector Holdings vs Diversified Financial Services. I cannot tell which side is right without S&P's own data. EODHD's near-perfect sector match with our API is the best evidence in its favour.
+- **Some EODHD names are untidy**: a few are cut short ("Amphastar P", "A10 Network") or use a legal form ("Boise Cascad Llc", "Chime Financial, Inc. Class A Common Stock"). They are real names from the source, not guesses, but less polished than the fixed lists.
+
+For the 24 blanks specifically: on the 19 that Wikipedia also has, the two sources agree on the sub-industry for 14 and disagree on 5 (BE, OKTA, TWLO, CHYM, VYLR; Wikipedia's sector for VYLR also contradicts our API).
 
 ## Recommendation
 
-Use two free sources together, each only for what it is good at:
+Use **EODHD** as the single source for new symbols. It is the only tested source that covers every blank, it is a paid service you already have, its sector agrees with our API, and one source keeps the rules simple.
 
-1. **Wikipedia index lists** for name and sub-industry.
-2. **SEC company list** for the name only, when Wikipedia does not have the symbol.
-
-Expected result on today's 24 blanks: **name 24 of 24, sub-industry 19 of 24**. The 5 left without a sub-industry are the S&P 600 additions (CTRI, GRDN, INGM, SITE, TGLS); they keep the dash until Wikipedia's 600 list catches up, or until a better source is added.
-
-No free source I tested gives GICS sub-industry for those five. If full coverage matters, the real fix is either the Macro Ops API adding the two fields, or a paid vendor. The design below keeps the source swappable so either can be plugged in later without redoing the work.
-
-One note on terms: GICS itself is owned by S&P and MSCI. The app already shows GICS labels today; this plan does not change that exposure, it only changes where the labels come from.
+Expected result on today's blanks: **name 24 of 24, sub-industry 24 of 24**, none held back for a sector mismatch.
 
 ## How it will work
 
-- A new step in the daily job, right after members are saved, looks up only index members that have no saved name or sub-industry.
-- Values are kept in one reference record per symbol (name, sub-industry, where each came from, when). Each day's member rows are saved with those values, so they travel with the members.
-- **Never guess:** a value is saved only when the symbol appears in the list for the same index (500, 400 or 600). No fuzzy matching, no values borrowed from a similar ticker. Otherwise it stays a dash.
-- **Never erase:** the step only fills blanks. A saved value is never overwritten or cleared automatically. When a source later disagrees with a saved value, it is flagged, not changed.
-- **Never block:** the step has a short time limit and catches every failure. If Wikipedia or the SEC is down, slow or returns something unexpected (for example a page with far fewer rows than the index), the step is skipped, the reason is recorded, and the job continues to signals and returns as it does today.
-- **Sector mismatches:** when the source's sector differs from our API's sector for a symbol, it is flagged. For a new symbol in that situation the name is saved but the sub-industry is not (a sub-industry from a different sector would contradict the row), so it stays a dash.
-- **What you can check:** each daily run records three lists next to the failed price lookups: symbols still missing (with which field), sector mismatches (symbol, our sector, source sector), and the source error if the step was skipped. They are also written to the job log.
-- **The page:** shows the saved name and sub-industry, and falls back to the current fixed lists only for symbols with nothing saved yet. The fixed lists are not edited or refreshed. Once saved values cover everything the lists cover, the lists can be removed in a later step.
+- A new step in the daily job, right after members are saved, looks up only index members that have no saved name or sub-industry. On a normal day that is zero to a few symbols.
+- Values are kept in one reference record per symbol (name, sub-industry, source, date). Each day's member rows are saved with those values, so they travel with the members.
+- **Never guess:** a value is saved only when EODHD returns it for that exact ticker as a US common stock. No fuzzy matching. An empty field stays a dash.
+- **Never erase:** the step only fills blanks. A saved value is never overwritten or cleared. The 1,480 values shown today are carried over unchanged from the fixed lists.
+- **Never block:** each lookup has a short time limit, the whole step has a cap on time and on lookups per day, and every failure is caught. If EODHD is down or the key stops working, the step is skipped, the reason is recorded, and the job goes on to signals and returns as today. Symbols not filled are retried the next day.
+- **Sector mismatches:** when EODHD's sector differs from our API's sector, the symbol is flagged. The name is saved, the sub-industry is not (it would contradict the sector shown), so it stays a dash.
+- **What you can check:** each daily run records, next to the failed price lookups: symbols still missing (and which field), sector mismatches (symbol, our sector, EODHD sector), and the error if the step was skipped. They are also written to the job log.
+- **The page** shows the saved name and sub-industry. The fixed lists stay in place, untouched, as a fallback only for a symbol with nothing saved; they can be removed in a later step.
 
 ## Build steps
 
-1. Add the reference record and the three run fields (additive, backend-only access like the other Dual Trend tables).
-2. One-time load of the reference record from the two fixed lists, so today's values are preserved as they are (source marked "fixed list"). No value is changed.
-3. Add the lookup step to the daily job: Wikipedia reader (strips footnote marks, maps share-class tickers like BRK.B to BRK-B), SEC name fallback, same-index rule, fill-blanks-only rule, time limit, sanity check on list size, mismatch and missing lists.
+1. Add the reference record and the three run fields (additive; backend-only access like the other Dual Trend tables).
+2. One-time load of the reference record from the two fixed lists, values unchanged, source marked "fixed list".
+3. Add the EODHD lookup step to the daily job with the rules above.
 4. Save each day's index member rows with name and sub-industry from the reference record.
 5. Page uses saved values first, fixed lists second.
-6. Tests: fill only blanks; never overwrite or clear; a source failure leaves saved values and the job untouched; a symbol absent from the source stays empty; same-index rule; sector mismatch holds back the sub-industry and is listed; footnote stripping; missing list contents.
-7. Run the step once for the current day, then report: how many of the 24 were filled, which remain, and the mismatch list.
+6. Tests: fills only blanks; never overwrites or clears; a source failure leaves saved values and the job untouched; an empty answer stays empty; sector mismatch holds back the sub-industry and is listed; missing list contents; daily lookup cap.
+7. Run the step once for the current day and report how many of the 24 were filled, what remains, and the mismatch list.
 
 ## Technical details
 
 - New table `dual_trend_symbol_meta` (symbol PK, name, sub_industry, name_source, sub_source, source_sector, updated_at, checked_at); RLS on, no policies, service-role grant only.
 - New columns on `dual_trend_return_runs`: `meta_missing jsonb`, `meta_mismatch jsonb`, `meta_error text`.
-- Parsing and merge rules as pure functions in `supabase/functions/_shared/dual-trend/` so they are unit-tested; fetch code stays in `dual-trend-returns-job`. Wikipedia read through its API with a descriptive User-Agent; SEC `company_tickers.json` with the contact User-Agent it requires. One request per list per day (4 requests total).
-- The enrichment runs inside the existing `members` phase behind a try/catch and an abort timeout; it does not add a phase, so run resumption and the `signals` → `full` rule are unchanged.
-- `dual_trend_members.name` / `sub_group` are filled for `SPX`, `MID`, `SML` rows; `dual-trend-read` needs no change. `useDualTrendUniverse` passes saved values to `buildMemberRows`, with `SPX_UNIVERSE` / `MIDSML_UNIVERSE` as fallback.
+- EODHD call: `GET /api/fundamentals/{SYMBOL}.US?filter=General`, fields `Name`, `GicSector`, `GicSubIndustry`, `Type`; key read from the saved `EODHD_API_KEY` secret. Tickers map as they are (BRK-B, BF-B, MOG-A all resolved in the test).
+- Merge and mismatch rules as pure functions in `supabase/functions/_shared/dual-trend/` for unit tests; fetch code in `dual-trend-returns-job`.
+- Runs inside the existing `members` phase behind try/catch and an abort timeout; no new phase, so resumption and the `signals` → `full` rule are unchanged.
+- `dual_trend_members.name` / `sub_group` filled for `SPX`, `MID`, `SML` rows; `dual-trend-read` unchanged. `useDualTrendUniverse` passes saved values to `buildMemberRows`, with `SPX_UNIVERSE` / `MIDSML_UNIVERSE` as fallback.
 - Update the Dual Trend rule in `AGENTS.md`.
 
 ## Optional ideas
 
-- A small Team Plan only line on the Dual Trend pages: "N symbols missing name or sub-industry", with the list.
-- Let Wikipedia update a saved value when it has disagreed with it for several days in a row (handles company renames and GICS reclassifications). Left out for now because it conflicts with "never overwrite".
-- Ask the Macro Ops API owner for name and sub-industry fields; if added, it becomes the first source and the others become fallbacks.
+- Switch all existing sub-industries to EODHD's values so the whole table follows one source (changes about 155 rows shown today). I can first give you the full list of differences as a spreadsheet.
+- Keep the fixed-list names where EODHD's are cut short, or tidy EODHD names by a fixed rule (strip "Class A Common Stock" and similar).
+- Cross-check new symbols against Wikipedia and add a "sources disagree" list to each run.
+- A small Team Plan only line on the Dual Trend pages: "N symbols missing name or sub-industry".
