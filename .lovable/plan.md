@@ -35,11 +35,7 @@ In the 12/04 run, four consecutive symbols (DELL, DFH, DFIN, DG) have empty retu
 
 No. I read the display, sorting, filtering and CSV code of the table and the job's return maths:
 
-- Display: day count and returns only show a dash when the value is missing; 0 prints as 0 and 0.0%.
-- Sorting: only missing values are pushed to the end; 0 sorts as a number.
-- Filtering: the table filters by text and sector only, so numbers are not involved.
-- CSV: 0 is written as 0 and 0.0; only missing values are blank.
-- Saved signals: day count 0 is stored and read back as 0.
+Display, sorting and CSV only treat a missing value as empty; 0 prints as 0 and 0.0%, sorts as a number and is written to the CSV. The table filters by text and sector only. Saved day counts of 0 are read back as 0.
 
 There is no test that pins this down, so a later edit could break it unnoticed.
 
@@ -75,15 +71,6 @@ I checked what the feed offers for these symbols: its classification lookup retu
 3. Until the feed has them, keep the dash. It correctly says the app has no source for that value.
 
 Not proposed: adding the 24 names by hand or refreshing the fixed lists. That would hide the gap and it would reappear at the next index change.
-
-## Technical details
-
-- Job: `supabase/functions/dual-trend-returns-job/index.ts`. `phaseKeys` upserts `dual_trend_signal_days` with `kind: "full"` before the `returns` phase; pages pick the newest `full` day (`latestFullDay` in `src/lib/dualTrend/saved.ts`). Fix 1 moves the `full` mark to the end of the returns phase (an interim kind such as `signals` keeps the 5-day breadth lookups working, since `priorSavedDay` accepts any kind). `backfillDates` and `tick` need the same check so an interim day is still resumed.
-- Returns read: `pickLatest` in `src/lib/dualTrend/returns.ts` keys on symbol + start date and takes the newest `as_of`, so a new start date has no fallback row. A failed batch read (`catch { return; }` in `loadReturns`) also ends as a dash; that path is unchanged by this plan.
-- Empty rows: in the returns loop a failed `prices()` call leaves `series = []`, and `computeReturn` then yields `ret: null, net: null`, which is upserted. Fix 2 skips the upsert for that symbol and records it (for example in `dual_trend_return_runs.error` or a new column; exact shape decided at build time, schema change only if needed).
-- Zero handling verified in `src/components/hud/DualTrendTable.tsx` (`Pct`, `sortValue`, `exportCsv`, `fmt`), `src/lib/dualTrend/build.ts` (`num`, `horizon`) and `supabase/functions/_shared/dual-trend/returns-math.ts`. Tests go in `src/lib/dualTrend/dualTrend.test.ts` plus a table render test.
-- Names: `buildMemberRows` reads `SPX_UNIVERSE` (`src/lib/spxUniverse.ts`, 498 entries) and `MIDSML_UNIVERSE` (`src/lib/midSmlUniverse.ts`, 1,023 entries). `phaseMembers` saves only `symbol` for index universes. Feed checks: `/v1/classifications` returns `gics_sector` only; `/v1/enrich` returns `sector` only; `/v1/entities` and `/v1/members` return symbol strings.
-- `dual-trend-read` needs no change for either issue. Any job change means redeploying `dual-trend-returns-job` only.
 
 ## Approved scope for this build
 
