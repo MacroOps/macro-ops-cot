@@ -29,7 +29,7 @@ export function DtCashChart({ series }: { series: DtDay[] }) {
   return (
     <div className="hud-chart" data-chart-export="">
       <div className="hud-chart-header px-3 py-2 flex items-center justify-between gap-2">
-        <span className="hud-label">Cash level · % of portfolio</span>
+        <span className="hud-label">Cash level · % of portfolio · sub-graph 2</span>
         <span className="flex items-center gap-3">
           {latest && (
             <span className="text-[10px] tabular-nums text-muted-foreground">

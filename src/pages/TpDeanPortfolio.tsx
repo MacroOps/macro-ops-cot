@@ -3,6 +3,7 @@ import { AppShell } from "@/components/hud/AppShell";
 import { HudLoader } from "@/components/hud/HudLoader";
 import { PageHeader } from "@/components/hud/PageHeader";
 import { DtCashChart } from "@/components/dtPortfolio/DtCashChart";
+import { DtSpxChart } from "@/components/dtPortfolio/DtSpxChart";
 import { DtPortfolioChart } from "@/components/dtPortfolio/DtPortfolioChart";
 import { DtHoldingsTable } from "@/components/dtPortfolio/DtHoldingsTable";
 import { DtSectorTable, DtTransactionsPanel } from "@/components/dtPortfolio/DtBreakdowns";
@@ -156,6 +157,7 @@ function PortfolioBody({ data, showAmounts }: { data: DtPortfolioData; showAmoun
       <StatGrid data={data} showAmounts={showAmounts} />
       <div className="px-4 pb-4 space-y-4">
         <DtPortfolioChart series={data.series} asOf={data.seriesAsOf} />
+        <DtSpxChart series={data.series} />
         <DtCashChart series={data.series} />
         <DtSectorTable rows={data.metrics?.sectors.rows} pricedUsd={data.metrics?.sectors.pricedUsd} showAmounts={showAmounts} />
         <DtHoldingsTable holdings={data.holdings} showAmounts={showAmounts} />

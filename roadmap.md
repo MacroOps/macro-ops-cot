@@ -14,7 +14,7 @@
 ## DT Portfolio chart updates (Dec 8)
 - [x] Change the portfolio and cash lines to black
 - [x] Rename the middle cash zone to Cautious and fix its axis at 0–100%
-- [ ] Add the S&P 500 sub-graph above Cash (placement confirmed; waiting for series choice, Yahoo price history available)
+- [x] Add the sheet's S&P 500 Total Return series as Sub-graph 1 between performance and Cash Sub-graph 2
 - [x] Verify white backgrounds on shared JPG chart exports
 - [x] Run tests, design check, and visual/export verification for the completed changes
 

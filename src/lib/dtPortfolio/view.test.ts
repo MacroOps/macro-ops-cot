@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DtDay, DtTransaction } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
-import { cashPoints, cashZone, holdingWeights, realizedReturnPct, rebaseSeries, sortHoldings } from "./view";
+import { cashPoints, cashZone, holdingWeights, realizedReturnPct, rebaseSeries, sortHoldings, spxPoints } from "./view";
 
 describe("cashZone", () => {
   it("puts exactly 20 in BULLISH and exactly 50 in BEARISH", () => {
@@ -54,6 +54,20 @@ describe("rebaseSeries", () => {
 
   it("returns nothing for an empty series", () => {
     expect(rebaseSeries([])).toEqual([]);
+  });
+});
+
+describe("spxPoints", () => {
+  it("keeps raw S&P 500 Total Return levels and drops days without a value", () => {
+    const pts = spxPoints([
+      { date: "2025-12-31", value: 100, spxTr: 15220.45, cashPct: null },
+      { date: "2026-01-02", value: 101, spxTr: null, cashPct: null },
+      { date: "2026-04-01", value: 102, spxTr: 14665.68, cashPct: null },
+    ]);
+    expect(pts).toEqual([
+      { date: "2025-12-31", label: "12/31/25", spxTr: 15220.45 },
+      { date: "2026-04-01", label: "04/01/26", spxTr: 14665.68 },
+    ]);
   });
 });
 

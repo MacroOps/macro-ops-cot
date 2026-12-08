@@ -30,6 +30,15 @@ export function cashZone(pct: number): CashZone {
   return "CAUTIOUS";
 }
 
+export type SpxPoint = { date: string; label: string; spxTr: number };
+
+/** Raw S&P 500 Total Return Index levels, without rebasing. */
+export function spxPoints(series: DtDay[]): SpxPoint[] {
+  return series
+    .filter((d): d is DtDay & { spxTr: number } => d.spxTr !== null)
+    .map((d) => ({ date: d.date, label: fmtDateShort(d.date), spxTr: d.spxTr }));
+}
+
 export type CashPoint = { date: string; label: string; cashPct: number };
 
 /** Days with a cash % in the sheet, in date order. */
