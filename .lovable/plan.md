@@ -51,6 +51,19 @@ Expected result on today's blanks: **name 24 of 24, sub-industry 24 of 24**, non
 - **What you can check:** each daily run records, next to the failed price lookups: symbols still missing (and which field), sector mismatches (symbol, our sector, EODHD sector), and the error if the step was skipped. They are also written to the job log.
 - **The page** shows the saved name and sub-industry. The fixed lists stay in place, untouched, as a fallback only for a symbol with nothing saved; they can be removed in a later step.
 
+## Limits and API usage
+
+EODHD counts one company lookup as 10 API calls. Your account allows 100,000 calls a day.
+
+- **Daily cap:** 60 lookups per daily run (600 API calls, 0.6% of the daily allowance).
+- **Time limit:** 8 seconds per lookup and 60 seconds for the whole step. One attempt per symbol per day; no immediate retries.
+- **First run:** 24 lookups = 240 API calls.
+- **Normal day:** 0 lookups, 0 calls. The step makes no request when nothing is blank.
+- **Day with index changes:** usually 1 to 5 lookups = 10 to 50 calls.
+- **Worst case:** 60 lookups = 600 calls in a day, whatever happens. Anything above the cap waits for the next day. The extra 12:00, 14:00 and 16:00 UTC checks do not repeat the lookups once the day's members step is done.
+- **Retries:** a symbol that stays unfilled is tried again once on each following daily run, inside the same cap. New symbols go first, so a symbol that never fills cannot crowd out new additions. A permanently unfilled symbol costs 10 calls a day and stays on the missing list until it fills.
+- **Who else uses the key:** nothing else in this app. The key was added today and no other code refers to EODHD. Your EODHD account itself showed about 25,600 calls already used today before my test, so the same account is in use outside this app. My test of all 1,503 members used about 15,000 more calls today.
+
 ## Build steps
 
 1. Add the reference record and the three run fields (additive; backend-only access like the other Dual Trend tables).
