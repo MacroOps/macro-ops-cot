@@ -341,7 +341,7 @@ function ChartPanel({
     <div className="hud-chart p-3" data-chart-export="">
       <div className="flex items-center justify-between gap-2">
         <div className="text-[11px] font-semibold uppercase tracking-wider">{title}</div>
-        <ChartExportButton compact title={`Portfolio ${title}`} asOf={data[data.length - 1]?.date} />
+        <ChartExportButton title={`Portfolio ${title}`} asOf={data[data.length - 1]?.date} />
       </div>
       <div className="text-[10px] text-muted-foreground mb-2" data-export-keep="">{sub}</div>
       <div className="h-[220px]" data-chart-body="">

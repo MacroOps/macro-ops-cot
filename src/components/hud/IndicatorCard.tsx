@@ -582,7 +582,7 @@ function ChartToolbar(props: {
           indicatorKey: props.indicatorKey,
         }}
       />
-      <ChartExportButton compact title={props.title} asOf={props.recent[props.recent.length - 1]?.t} />
+      <ChartExportButton title={props.title} asOf={props.recent[props.recent.length - 1]?.t} />
       <IconBtn title="Fullscreen" onClick={props.onFullscreen}>
         <Maximize2 className="h-3 w-3" />
       </IconBtn>

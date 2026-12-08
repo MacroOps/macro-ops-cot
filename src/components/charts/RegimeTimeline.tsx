@@ -138,7 +138,7 @@ export function RegimeTimeline({
             </span>
             <span className="tabular-nums text-surface-foreground">{last.toFixed(1)}</span>
           </div>
-          <ChartExportButton compact title={title} asOf={data[data.length - 1]?.t} />
+          <ChartExportButton title={title} asOf={data[data.length - 1]?.t} />
         </div>
       </div>
       <div className="hud-chart p-1" style={{ height }} data-chart-body="">

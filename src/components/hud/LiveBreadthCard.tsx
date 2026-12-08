@@ -94,7 +94,7 @@ export function LiveBreadthCard({
               </span>
             )}
           </div>
-          <ChartExportButton compact title={resolvedTitle} asOf={last?.t} />
+          <ChartExportButton title={resolvedTitle} asOf={last?.t} />
           {component && <ConstructionPopover spec={component} />}
         </div>
       </div>

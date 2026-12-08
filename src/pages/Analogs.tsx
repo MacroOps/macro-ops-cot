@@ -139,7 +139,7 @@ export default function Analogs() {
                 <span className="inline-block w-3 h-[2px]" style={{ background: "hsl(var(--chart-accent))" }} />
                 Median
               </div>
-              <ChartExportButton compact title={`Analogs ${result.ind.label} ${horizon}w`} />
+              <ChartExportButton title={`Analogs ${result.ind.label} ${horizon}w`} />
             </div>
           </div>
           <div className="hud-chart p-1" style={{ height: 380 }} data-chart-body="">

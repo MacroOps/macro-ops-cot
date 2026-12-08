@@ -3,6 +3,7 @@
  * rest of the app), so files read the same in a research report.
  *
  *   file:  <title-slug>_<YYYY-MM-DD>.jpg   (date = last data point, else export day)
+ *          chart exports add the size: <title-slug>_<YYYY-MM-DD>_<1200x900|800x600>.jpg
  *   label: "As of MM/DD/YYYY"              (else "Exported MM/DD/YYYY")
  */
 
@@ -55,7 +56,9 @@ export function exportFilename(
   ext: "jpg" | "png" = "jpg",
   fallbackStem = "chart",
   now = new Date(),
+  /** Chart size suffix such as "800x600". Table exports pass none and keep the plain name. */
+  size?: string | null,
 ): string {
   const date = dataDateIso(asOf) ?? todayIso(now);
-  return `${exportStem(title, fallbackStem)}_${date}.${ext}`;
+  return `${exportStem(title, fallbackStem)}_${date}${size ? `_${size}` : ""}.${ext}`;
 }

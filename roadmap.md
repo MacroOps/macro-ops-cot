@@ -23,6 +23,12 @@
 - [x] Add dark red S&P 500 performance to the portfolio performance chart and verify the new layout
 - [x] Show portfolio and S&P 500 performance as percentage returns instead of base-100 index values
 
+## Shared chart export dropdown (Dec 8)
+- [x] One export dropdown (1200 × 900 Standard, 800 × 600) on every chart, including all TCTM chart buttons
+- [x] Each size drawn at its own resolution on white; size added to the file name
+- [x] Table and CSV exports unchanged; tests, design check and sample-data export check
+- [ ] Check dense card headers and heatmap readability at 800 × 600 on the signed-in pages — needs a member session
+
 ## Major dependency upgrades — ON HOLD (Nov 25)
 - [x] Step 1: remove zod + @hookform/resolvers (zod advisory cleared; 22 advisories open)
 - [ ] Step 2: Vite 8 + Vitest 5 — reverted; blocked on production build failing on the canonical link in index.html (config-only plugin tested and works)

@@ -20,6 +20,16 @@ describe("exportStem", () => {
   });
 });
 
+describe("export size in the file name", () => {
+  it("adds the chosen chart size after the date", () => {
+    expect(exportFilename("DT Portfolio Performance", "2026-12-08", "jpg", "chart", NOW, "1200x900")).toBe("dt-portfolio-performance_2026-12-08_1200x900.jpg");
+    expect(exportFilename("DT Portfolio Performance", "2026-12-08", "jpg", "chart", NOW, "800x600")).toBe("dt-portfolio-performance_2026-12-08_800x600.jpg");
+  });
+  it("keeps the plain name when no size is given (table exports)", () => {
+    expect(exportFilename("Signal table", "2026-12-08", "jpg", "tctm", NOW)).toBe("signal-table_2026-12-08.jpg");
+  });
+});
+
 describe("export dates", () => {
   it("uses the data date when it is ISO", () => {
     expect(dataDateIso("2026-11-20")).toBe("2026-11-20");

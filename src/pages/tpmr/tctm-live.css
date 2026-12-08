@@ -259,6 +259,29 @@
 .tctm-app .gloss .credit { font-size: 11px; color: var(--dim); margin: 4px 0 0; }
 .tctm-app table.gtbl td { white-space: normal; font-size: 13px; }
 .tctm-app table.gtbl td:first-child { width: 34%; }
+/* Chart export dropdown: mirrors ChartExportButton (outline, 24px high, small caps, two sizes). */
+.tctm-app .xmenu { position: relative; display: inline-flex; }
+.tctm-app button.xjpg {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px;
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500;
+  color: var(--muted); background: transparent; border-color: hsl(var(--border));
+}
+.tctm-app button.xjpg:hover,
+.tctm-app button.xjpg[aria-expanded="true"] { color: hsl(var(--primary)); border-color: hsl(var(--primary)); }
+.tctm-app button.xjpg svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tctm-app .xmenu-list {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 11rem; padding: 4px;
+  display: flex; flex-direction: column;
+  background: hsl(var(--popover)); color: hsl(var(--popover-foreground));
+  border: 1px solid hsl(var(--border)); border-radius: var(--radius);
+}
+.tctm-app .xmenu-list[hidden] { display: none; }
+.tctm-app .xmenu-list button {
+  text-align: left; font-size: 12px; padding: 6px 8px; border: 0; background: transparent;
+  color: inherit; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.tctm-app .xmenu-list button:hover,
+.tctm-app .xmenu-list button:focus-visible { background: hsl(var(--accent)); color: hsl(var(--accent-foreground)); outline: none; }
 .tctm-app .xt-tools { display: flex; justify-content: flex-end; margin: 6px 0 4px; }
 .tctm-app .xt-tools button { font-size: 11.5px; padding: 4px 9px; }
 @media (max-width: 760px) {

@@ -97,7 +97,6 @@ function ChartPanel({
         <div className="flex items-center gap-2">
           {right}
           <ChartExportButton
-            compact
             title={exportTitle ?? title}
             asOf={asOf}
             className="h-auto w-auto px-1.5 py-1 border border-chart-grid text-chart-axis hover:text-chart-ink hover:border-chart-ink hover:bg-transparent"

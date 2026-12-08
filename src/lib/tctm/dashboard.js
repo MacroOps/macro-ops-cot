@@ -8,6 +8,10 @@ import { TCTM as E } from './engine.js';
 import { TCTM_GLOSSARY } from './glossary.js';
 import { readChartToken as hslToken } from '../chartTheme';
 import { exportFilename } from '../exportNaming';
+import { EXPORT_LAYOUT, EXPORT_SIZES, exportSize } from '../exportSizes';
+
+// Chart export control: same look and the same two sizes as ChartExportButton in the rest of the app.
+const XMENU = `<span class="xmenu"><button class="xjpg" type="button" aria-haspopup="menu" aria-expanded="false" title="Export chart as JPG" aria-label="Export chart as JPG"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Export<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="xmenu-list" role="menu" hidden>${EXPORT_SIZES.map(z => `<button type="button" role="menuitem" data-xsize="${z.id}">${z.label}</button>`).join('')}</span></span>`;
 
   const C = E.CONFIG;
   const SHEET_ID = '14fsrfe_0YRyhVSL9axk7fhQP6kx81zqLRVXK8mS-QNA';
@@ -184,7 +188,7 @@ import { exportFilename } from '../exportNaming';
   function stackChart(host, panels, o = {}) {
     const n = DS.n, dates = DS.dates;
     host.innerHTML = `<div class="ctrl" style="margin-bottom:6px">${Object.keys(rangeYears).map(k => `<button data-r="${k}" class="${k === (o.range || '5Y') ? 'on' : ''}">${k}</button>`).join('')}
-      <span class="sep"></span><button data-log="1" class="${o.log ? 'on' : ''}">Log scale</button><span class="spacer"></span><button class="xjpg" title="Download this chart as a 1200×900 JPG">Export JPG</button></div><div class="chart"></div>`;
+      <span class="sep"></span><button data-log="1" class="${o.log ? 'on' : ''}">Log scale</button><span class="spacer"></span>${XMENU}</div><div class="chart"></div>`;
     host.setAttribute('data-xroot', '');
     const el = host.querySelector('.chart');
     const gap = 24, top0 = 26, slider = 34;
@@ -339,8 +343,8 @@ import { exportFilename } from '../exportNaming';
     (host._charts || []).forEach(c => { try { c.dispose(); } catch (e) {} });
     const stats = { long: arr };
     host.innerHTML = `<div class="grid g2"><div data-xroot><div class="card-h"><div class="grow"><h2>Forward returns: signal vs all days</h2></div>
-      <div class="ctrl"><button data-m="mean" class="on">Avg</button><button data-m="median">Median</button><button class="xjpg">Export JPG</button></div></div><div class="chart" style="height:280px"></div></div>
-      <div data-xroot><div class="card-h"><div class="grow"><h2>Hit rate: signal vs all days</h2></div><div class="ctrl"><button class="xjpg">Export JPG</button></div></div><div class="chart" style="height:280px"></div></div></div>`;
+      <div class="ctrl"><button data-m="mean" class="on">Avg</button><button data-m="median">Median</button>${XMENU}</div></div><div class="chart" style="height:280px"></div></div>
+      <div data-xroot><div class="card-h"><div class="grow"><h2>Hit rate: signal vs all days</h2></div><div class="ctrl">${XMENU}</div></div><div class="chart" style="height:280px"></div></div></div>`;
     const [e1, e2] = host.querySelectorAll('.chart');
     const c1 = echarts.init(e1), c2 = echarts.init(e2); charts.push(c1, c2); host._charts = [c1, c2];
     const labels = stats.long.map(s => s.label);
@@ -488,7 +492,7 @@ import { exportFilename } from '../exportNaming';
             ${o.weeks.map(r => `<td class="n">${pct(r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
           : `<div class="callout">No signals in the last ${win} sessions.</div>`}
         <p class="note">Returns use the S&P 500 close on the signal date and the close the stated number of trading sessions later (1–8 weeks = 5, 10, 15, 21, 26, 31, 36, 42 sessions). N/A = that session has not happened yet. Status: composites stay active for ${C.holdSessions} sessions; a component is active while its hold window (restarted by any re-trigger) is open; a trend signal is active while the trend is unchanged.</p></div>
-      <div class="card" data-xroot data-xtitle=""><div class="ctrl" style="justify-content:flex-end"><button class="xjpg">Export JPG</button></div><div id="trk" class="chart" style="height:460px"></div><p class="note" id="trk-note"></p></div>`;
+      <div class="card" data-xroot data-xtitle=""><div class="ctrl" style="justify-content:flex-end">${XMENU}</div><div id="trk" class="chart" style="height:460px"></div><p class="note" id="trk-note"></p></div>`;
     root.querySelectorAll('button[data-w]').forEach(b => b.onclick = () => { openWin = +b.dataset.w; route(); });
     const srcs = E.allSources(DS);
     const draw = () => {
@@ -568,7 +572,7 @@ import { exportFilename } from '../exportNaming';
         <p class="note">Max loss / max gain = the worst and best close-to-close move from the signal-day close at any point within the window (0 if the S&P 500 never closed below / above it), averaged across signals. Baseline = the same forward return measured from every session in the dataset. T-statistic = (signal mean − baseline mean) ÷ (signal st. dev. ÷ √n), where n is the number of completed signal windows; |t| ≥ 2 is emphasized. Overlapping windows are not independent, so treat t as a guide rather than a formal significance test. Overlapping signals are each counted (no de-duplication) — see the event list.</p>
         <div id="hz" style="margin-top:14px"></div></div>
       <div class="card" data-xroot data-xtitle=""><div class="card-h"><div class="grow"><h2>Signal tracking</h2></div>
-        <div class="ctrl">${table.length ? '<button class="xjpg">Export JPG</button><span class="sep"></span>' : ''}<span class="meta">Selected:</span><select id="trk-sel">${table.slice().reverse().map(r => `<option value="${r.idx}">${fmtDate(r.date)}</option>`).join('')}</select></div></div>
+        <div class="ctrl">${table.length ? XMENU + '<span class="sep"></span>' : ''}<span class="meta">Selected:</span><select id="trk-sel">${table.slice().reverse().map(r => `<option value="${r.idx}">${fmtDate(r.date)}</option>`).join('')}</select></div></div>
         ${table.length ? '<div id="trk" class="chart" style="height:460px"></div><p class="note" id="trk-note"></p>' : '<div class="callout">No signals to track.</div>'}</div>
       <div class="card"><div class="card-h"><div class="grow"><h2>Signal history and distance from the recent ${bearish ? 'high' : 'low'}</h2>
         <p class="sub">${bearish ? 'Percentage the S&P 500 was below its highest close of the prior ' : 'Percentage the S&P 500 was above its lowest close of the prior '}${C.extremeLookback} sessions on the signal day, and sessions since that ${bearish ? 'high' : 'low'}. Click a date to track it.</p></div>
@@ -812,9 +816,10 @@ import { exportFilename } from '../exportNaming';
   // ------------------------------------------------------------ JPG export
   /**
    * Re-render a chart off-screen at exactly 800×600 on white, keeping the
-   * visible date range, and hand the JPG to the viewer.
+   * visible date range, and hand the JPG to the viewer. The chosen size sets the
+   * pixel ratio the chart is drawn at (1.5 → 1200×900, 1 → 800×600).
    */
-  const XW = 800, XH = 600;
+  const XW = EXPORT_LAYOUT.width, XH = EXPORT_LAYOUT.height;
   const exportBg = () => hslToken('--export-surface');
   function exportOption(chart, heading) {
     const opt = chart.getOption();
@@ -844,7 +849,8 @@ import { exportFilename } from '../exportNaming';
       { type: 'text', right: 12, top: 13, style: { text: 'As of ' + fmtDate(DS.dates[DS.n - 1]), fontSize: 11, fill: COL.muted, fontFamily: CHART_FONT } }];
     return out;
   }
-  async function exportJPG(chart, heading) {
+  async function exportJPG(chart, heading, sizeId) {
+    const size = exportSize(sizeId);
     const box = document.createElement('div');
     box.style.cssText = `position:fixed;left:-10000px;top:0;width:${XW}px;height:${XH}px`;
     document.body.appendChild(box);
@@ -852,17 +858,17 @@ import { exportFilename } from '../exportNaming';
     let url;
     try {
       off.setOption(exportOption(chart, heading));
-      url = off.getDataURL({ type: 'jpeg', pixelRatio: 1.5, backgroundColor: exportBg() });
+      url = off.getDataURL({ type: 'jpeg', pixelRatio: size.pixelRatio, backgroundColor: exportBg() });
     } finally { off.dispose(); box.remove(); }
     const bin = atob(url.split(',')[1]), bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const blob = new Blob([bytes], { type: 'image/jpeg' });
     const base = (heading || (chart.getOption().title || [{}])[0].text || 'tctm-chart');
-    return saveBlob(blob, base);
+    return saveBlob(blob, base, size.id);
   }
-  function saveBlob(blob, base) {
-    // same naming as every other chart export: <slug>_<last data date>.jpg
-    const filename = exportFilename(base, DS.dates[DS.n - 1], 'jpg', 'tctm');
+  function saveBlob(blob, base, size) {
+    // same naming as every other export: <slug>_<last data date>.jpg, charts add _<size>
+    const filename = exportFilename(base, DS.dates[DS.n - 1], 'jpg', 'tctm', undefined, size);
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   }
@@ -912,6 +918,15 @@ import { exportFilename } from '../exportNaming';
       w.parentNode.insertBefore(bar, w);
     });
   }
+  function closeExportMenus() {
+    if (!scope) return;
+    scope.querySelectorAll('.xmenu-list:not([hidden])').forEach(l => {
+      l.hidden = true; l.previousElementSibling.setAttribute('aria-expanded', 'false');
+    });
+  }
+  function onDocPointer(ev) {
+    if (ev.type === 'keydown' ? ev.key === 'Escape' : !(ev.target.closest && ev.target.closest('.xmenu'))) closeExportMenus();
+  }
   function onExportClick(ev) {
     const tb = ev.target.closest && ev.target.closest('button.xtbl');
     if (tb) {
@@ -920,8 +935,17 @@ import { exportFilename } from '../exportNaming';
       exportTableJPG(w).catch(e => toast('The table could not be exported: ' + e.message)).finally(() => { tb.disabled = false; });
       return;
     }
-    const btn = ev.target.closest && ev.target.closest('button.xjpg');
-    if (!btn) return;
+    const toggle = ev.target.closest && ev.target.closest('button.xjpg');
+    if (toggle) {
+      const list = toggle.nextElementSibling, open = list.hidden;
+      closeExportMenus();
+      list.hidden = !open; toggle.setAttribute('aria-expanded', String(open));
+      return;
+    }
+    const item = ev.target.closest && ev.target.closest('button[data-xsize]');
+    closeExportMenus();
+    if (!item) return;
+    const btn = item.closest('.xmenu').querySelector('button.xjpg');
     const root = btn.closest('[data-xroot]');
     const el = root && root.querySelector('.chart');
     const chart = el && echarts.getInstanceByDom(el);
@@ -933,7 +957,7 @@ import { exportFilename } from '../exportNaming';
       if (/^c{1,2}-|^cc$/.test(root.id) && root.id.startsWith('cc')) heading += ' — component analysis';
     }
     btn.disabled = true;
-    exportJPG(chart, heading).finally(() => { btn.disabled = false; });
+    exportJPG(chart, heading, item.dataset.xsize).finally(() => { btn.disabled = false; });
   }
 
 const SHELL = `<header class="top">
@@ -955,6 +979,8 @@ export function mountTctm(host) {
   readTheme();
   host.innerHTML = SHELL;
   host.addEventListener('click', onExportClick);
+  document.addEventListener('pointerdown', onDocPointer);
+  document.addEventListener('keydown', onDocPointer);
   window.addEventListener('hashchange', route);
   window.addEventListener('resize', onResize);
   themeObs = new MutationObserver(onThemeClass);
@@ -966,6 +992,8 @@ export function mountTctm(host) {
     window.removeEventListener('hashchange', route);
     window.removeEventListener('resize', onResize);
     host.removeEventListener('click', onExportClick);
+    document.removeEventListener('pointerdown', onDocPointer);
+    document.removeEventListener('keydown', onDocPointer);
     if (themeObs) { themeObs.disconnect(); themeObs = null; }
     disposeAll();
     host.innerHTML = '';

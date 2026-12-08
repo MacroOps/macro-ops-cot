@@ -451,7 +451,7 @@ const Backtests = () => {
               </div>
               <div className="flex items-center gap-2">
                 <div className="text-[10px] text-chart-axis" data-export-keep="">{unified?.count ?? 0} paths</div>
-                <ChartExportButton compact title="Backtest forward returns" />
+                <ChartExportButton title="Backtest forward returns" />
               </div>
             </div>
             <div className="h-[28rem]" data-chart-body="">
@@ -515,7 +515,7 @@ const Backtests = () => {
                 <div className="text-[10px] uppercase tracking-[0.12em] font-medium text-chart-axis">
                   Return Distribution
                 </div>
-                <ChartExportButton compact title="Backtest return distribution" />
+                <ChartExportButton title="Backtest return distribution" />
               </div>
               <div className="h-64" data-chart-body="">
                 {histogram.length ? (

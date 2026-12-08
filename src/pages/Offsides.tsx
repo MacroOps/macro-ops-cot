@@ -552,7 +552,7 @@ export default function Offsides() {
                       <span className="hud-label">
                         Net Position (Leveraged Funds / Managed Money)
                       </span>
-                      <ChartExportButton compact title={`${selected?.symbol ?? "COT"} net position`} asOf={detailSeries[detailSeries.length - 1]?.d} />
+                      <ChartExportButton title={`${selected?.symbol ?? "COT"} net position`} asOf={detailSeries[detailSeries.length - 1]?.d} />
                     </div>
                     <div className="flex-1 min-h-0" data-chart-body="">
                     <ResponsiveContainer width="100%" height="100%">
@@ -604,7 +604,6 @@ export default function Offsides() {
                             : "Rolling Percentile Rank"}
                       </span>
                       <ChartExportButton
-                        compact
                         title={`${selected?.symbol ?? "COT"} ${norm === "idx" ? "cot index" : norm === "z" ? "z-score" : "percentile rank"}`}
                         asOf={detailSeries[detailSeries.length - 1]?.d}
                       />

@@ -1,9 +1,16 @@
 import { useRef, useState, type RefObject } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { ChevronDown, Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { exportNodeToJpg } from "@/lib/exportChart";
+import { EXPORT_SIZES, type ExportSizeId } from "@/lib/exportSizes";
 
 interface ChartExportButtonProps {
   /** Base of the file name and, unless `heading` is set, the heading drawn on the image. */
@@ -14,23 +21,21 @@ interface ChartExportButtonProps {
   asOf?: string | null;
   /** Node to capture. Defaults to the closest ancestor marked with `data-chart-export`. */
   targetRef?: RefObject<HTMLElement | null>;
-  /** Icon-only button sized for dense card toolbars. */
-  compact?: boolean;
   className?: string;
 }
 
-export function ChartExportButton({ title, heading, asOf, targetRef, compact, className }: ChartExportButtonProps) {
+/** The one chart export control: a dropdown with the two JPG sizes. Used on every chart. */
+export function ChartExportButton({ title, heading, asOf, targetRef, className }: ChartExportButtonProps) {
   const selfRef = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
 
-  const onClick = async (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const run = async (size: ExportSizeId) => {
     const node =
       targetRef?.current ?? selfRef.current?.closest<HTMLElement>("[data-chart-export]") ?? null;
     if (!node) return;
     setBusy(true);
     try {
-      await exportNodeToJpg(node, { title, heading, asOf });
+      await exportNodeToJpg(node, { title, heading, asOf, size });
     } catch (err) {
       toast.error("Could not export chart", { description: (err as Error)?.message });
     } finally {
@@ -38,39 +43,40 @@ export function ChartExportButton({ title, heading, asOf, targetRef, compact, cl
     }
   };
 
-  if (compact) {
-    return (
-      <button
-        ref={selfRef}
-        type="button"
-        data-export-ignore=""
-        disabled={busy}
-        onClick={onClick}
-        title="Export chart as JPG"
-        aria-label="Export chart as JPG"
-        className={cn(
-          "h-5 w-5 grid place-items-center rounded-sm text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors disabled:opacity-50",
-          className,
-        )}
-      >
-        {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
-      </button>
-    );
-  }
-
   return (
-    <Button
-      ref={selfRef}
-      type="button"
-      variant="outline"
-      size="sm"
-      data-export-ignore=""
-      disabled={busy}
-      onClick={onClick}
-      title="Export chart as JPG"
-      className={cn("h-7 px-2 text-[10px] uppercase tracking-wider gap-1 [&_svg]:size-3", className)}
-    >
-      {busy ? <Loader2 className="animate-spin" /> : <Download />} JPG
-    </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          ref={selfRef}
+          type="button"
+          variant="outline"
+          size="sm"
+          data-export-ignore=""
+          disabled={busy}
+          onClick={(e) => e.stopPropagation()}
+          title="Export chart as JPG"
+          aria-label="Export chart as JPG"
+          className={cn("h-6 shrink-0 px-1.5 text-[10px] uppercase tracking-wider gap-1 [&_svg]:size-3", className)}
+        >
+          {busy ? <Loader2 className="animate-spin" /> : <Download />}
+          Export
+          <ChevronDown />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-[11rem] rounded-sm" onClick={(e) => e.stopPropagation()}>
+        {EXPORT_SIZES.map((s) => (
+          <DropdownMenuItem
+            key={s.id}
+            className="text-xs tabular-nums"
+            onSelect={() => {
+              // Let the menu close and give focus back before the panel is re-laid out for capture.
+              setTimeout(() => void run(s.id), 0);
+            }}
+          >
+            {s.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

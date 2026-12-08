@@ -127,7 +127,6 @@ const SectorAggregates = () => {
                 </button>
               ))}
               <ChartExportButton
-                compact
                 title={`Sector comparison ${METRIC_OPTIONS.find(o => o.key === metric)?.label ?? metric}`}
                 asOf={reportDate}
               />
@@ -251,7 +250,7 @@ const SectorAggregates = () => {
                 </button>
               ))}
             </div>
-            <ChartExportButton compact title={`${histSector} ${histMeta.l} ${histTF}`} asOf={histData[histData.length - 1]?.date} />
+            <ChartExportButton title={`${histSector} ${histMeta.l} ${histTF}`} asOf={histData[histData.length - 1]?.date} />
           </div>
         </div>
         <div className="h-80" data-chart-body="">
@@ -342,7 +341,7 @@ const SectorAggregates = () => {
                 { label: "≥85 Long", color: "hsl(var(--pos-long))" },
               ]}
             />
-            <ChartExportButton compact title={`Positioning heatmap ${heatWindow === "netSpecPct3y" ? "3Y" : "6M"}`} asOf={reportDate} />
+            <ChartExportButton title={`Positioning heatmap ${heatWindow === "netSpecPct3y" ? "3Y" : "6M"}`} asOf={reportDate} />
           </div>
         </div>
         <div className="flex flex-col gap-3" data-chart-body="">

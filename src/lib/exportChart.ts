@@ -1,6 +1,7 @@
 import { toPng } from "html-to-image";
 import { readChartToken } from "@/lib/chartTheme";
 import { exportDateLabel, exportFilename } from "@/lib/exportNaming";
+import { EXPORT_LAYOUT, exportPixels, exportSize, type ExportSizeId } from "@/lib/exportSizes";
 
 const IGNORED_CLASSES = ["recharts-tooltip-wrapper", "recharts-tooltip-cursor"];
 
@@ -12,12 +13,12 @@ function shouldInclude(node: HTMLElement): boolean {
 }
 
 /**
- * Same output as the TCTM JPG buttons: JPEG on white, 1200x900. The layout is 800x600 CSS px
- * and is rendered at 1.5x, so the file is sharper but the composition is the same as on screen.
+ * Same output as the TCTM JPG buttons: JPEG on white. The layout is always 800x600 CSS px and
+ * is drawn at the chosen size's pixel ratio (1.5x for 1200x900, 1x for 800x600), so each file is
+ * rendered at its own resolution and the composition is the same in both.
  */
-const EXPORT_W = 800;
-const EXPORT_H = 600;
-const PIXEL_RATIO = 1.5;
+const EXPORT_W = EXPORT_LAYOUT.width;
+const EXPORT_H = EXPORT_LAYOUT.height;
 const JPEG_QUALITY = 0.95;
 
 /** What stays in an exported panel: the plot area plus anything flagged as a legend or caption. */
@@ -67,6 +68,8 @@ export interface ChartExportOptions {
   asOf?: string | null;
   /** Overrides the heading when it should differ from the file name base. */
   heading?: string;
+  /** Output size. Defaults to 1200x900 (Standard). */
+  size?: ExportSizeId;
 }
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
@@ -129,10 +132,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-async function fitToCanvas(dataUrl: string, bg: string): Promise<Blob> {
+async function fitToCanvas(dataUrl: string, bg: string, w: number, h: number): Promise<Blob> {
   const img = await loadImage(dataUrl);
-  const w = EXPORT_W * PIXEL_RATIO;
-  const h = EXPORT_H * PIXEL_RATIO;
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -180,7 +181,9 @@ function saveBlob(blob: Blob, filename: string) {
 export async function exportNodeToJpg(node: HTMLElement, opts: ChartExportOptions): Promise<void> {
   const bg = readChartToken("--export-surface");
   const stretch = node.querySelector("[data-chart-body]") !== null;
-  const filename = exportFilename(opts.title, opts.asOf, "jpg");
+  const size = exportSize(opts.size);
+  const out = exportPixels(size);
+  const filename = exportFilename(opts.title, opts.asOf, "jpg", "chart", new Date(), size.id);
 
   const placeholder = document.createElement("div");
   placeholder.className = node.className;
@@ -224,7 +227,7 @@ export async function exportNodeToJpg(node: HTMLElement, opts: ChartExportOption
     }
 
     const raw = await toPng(node, {
-      pixelRatio: PIXEL_RATIO,
+      pixelRatio: size.pixelRatio,
       width: node.offsetWidth,
       height: node.offsetHeight,
       cacheBust: true,
@@ -232,7 +235,7 @@ export async function exportNodeToJpg(node: HTMLElement, opts: ChartExportOption
       style: { position: "static", left: "0px", top: "0px", margin: "0px", transform: "none" },
       filter: (n) => !(n instanceof HTMLElement) || shouldInclude(n),
     });
-    const jpg = await fitToCanvas(raw, bg);
+    const jpg = await fitToCanvas(raw, bg, out.width, out.height);
     saveBlob(jpg, filename);
   } finally {
     removeHeading();
