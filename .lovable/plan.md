@@ -85,8 +85,37 @@ Not proposed: adding the 24 names by hand or refreshing the fixed lists. That wo
 - Names: `buildMemberRows` reads `SPX_UNIVERSE` (`src/lib/spxUniverse.ts`, 498 entries) and `MIDSML_UNIVERSE` (`src/lib/midSmlUniverse.ts`, 1,023 entries). `phaseMembers` saves only `symbol` for index universes. Feed checks: `/v1/classifications` returns `gics_sector` only; `/v1/enrich` returns `sector` only; `/v1/entities` and `/v1/members` return symbol strings.
 - `dual-trend-read` needs no change for either issue. Any job change means redeploying `dual-trend-returns-job` only.
 
-## Build order once approved
+## Approved scope for this build
 
-1. Tests for zero handling (no behavior change).
-2. Job: publish the day after returns complete; skip saving failed price lookups. Redeploy the job and verify on the next daily run.
-3. Names: wait for the feed change, then save and read names from saved data and remove the fixed lists.
+Steps 1 and 2 only, with fix 1 as proposed (not the alternative). Names (step 3) are not touched, and the fixed name lists are neither edited nor refreshed.
+
+1. Tests for zero handling (no behavior change): day count 0 and return 0 in display, sorting and CSV; a same-day start returns exactly 0.
+2. Daily job, publish after returns:
+   - Signals and members are saved as today, but the day is marked with an interim status. Pages keep showing the previous close.
+   - The day is marked ready for pages only when the returns step has gone through every symbol.
+3. Daily job, failed price lookups:
+   - A failed lookup is retried up to 2 more times for that symbol.
+   - If it still fails, nothing is saved for that symbol on that day, so the page keeps its last valid return. No empty row is written.
+   - A failing symbol never blocks the day: the job moves on to the next symbol and still publishes the day at the end.
+   - Every failed symbol is recorded on that day's run with the reason, and a line is written to the job log.
+4. Redeploy the job only, then check the next daily run: the day turns ready after returns finish, and the failed list is empty or names real failures.
+
+### How to check failed symbols
+
+Each daily run keeps a list of failed symbols (symbol and reason) for its close. Run history is not pruned, so past days stay available. You can read it in the backend's run table, or ask me for "failed Dual Trend symbols for <date>" and I will read it for you. An empty list means every lookup succeeded.
+
+### Technical details for this build
+
+- Migration (additive): `ALTER TABLE public.dual_trend_return_runs ADD COLUMN failed_symbols jsonb NOT NULL DEFAULT '[]'::jsonb`, mirrored into `drizzle/migrations` as before. No grants or policies change; the table stays service-role only.
+- `phaseKeys` upserts `dual_trend_signal_days` with `kind: "signals"` instead of `"full"`; the final returns chunk upserts `kind: "full"` just before the run is set to `done`. `latestFullDay` already ignores non-full days; `priorSavedDay` and the breadth 5-day lookups accept any kind, so they are unaffected. `phaseBackfill` must not downgrade an existing day and keeps writing `states` only for days with no row.
+- Returns loop: on a thrown `prices()` call, retry twice with a short pause; on final failure push `{ symbol, error }` to `failed_symbols` and skip the upsert for that symbol. A feed answer with no price rows is not a failure and still saves an empty return.
+- Days already saved as `full` are left as they are. No saved data is rewritten or deleted.
+- Tests: `returns-math` helpers get a pure function for the retry/skip decision so it can be unit-tested; zero-handling tests go in `src/lib/dualTrend/dualTrend.test.ts` plus a table render test.
+
+### Optional ideas
+
+- A Team Plan only note on the Dual Trend pages listing symbols whose latest lookup failed.
+
+## Later, not in this build
+
+- Names and sub-industries: wait for the feed to carry them, then save and read them from saved data and remove the fixed lists.
