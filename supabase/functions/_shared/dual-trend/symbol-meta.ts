@@ -1,10 +1,12 @@
-// TEMPORARY: names and GICS sub-industries for S&P 500/400/600 members, looked up from public lists
-// until the Macro Ops API carries these fields. Pure rules only (unit-tested); fetching is in the job.
+// TEMPORARY: names and GICS sub-industries for S&P 500/400/600 members. A blank sub-industry is filled from the
+// Macro Ops API (/v1/enrich) first, then from public lists; names come from public lists until the API carries them. Pure rules only (unit-tested); fetching is in the job.
 // Rules: fill blanks only, never overwrite or clear a saved value, never guess (same-index list or exact
 // ticker only), hold back a sub-industry whose source sector contradicts the API's sector.
 export type IndexCode = "SPX" | "MID" | "SML";
 
 export interface WikiEntry { name: string; sector: string; sub: string }
+/** One /v1/enrich record: full GICS sector name and sub-industry. */
+export interface ApiEntry { sector: string; sub: string }
 export interface MetaRow {
   symbol: string;
   name: string | null;
@@ -98,6 +100,28 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 const blank = (v: string | null | undefined) => !v || !v.trim();
 const emptyRow = (symbol: string): MetaRow => ({ symbol, name: null, sub_industry: null, name_source: null, sub_source: null, source_sector: null });
 
+/** /v1/enrich response -> symbol -> entry. Records without a sub-industry (null classification) are left out. */
+export function parseEnrich(json: unknown): Map<string, ApiEntry> {
+  const out = new Map<string, ApiEntry>();
+  const data = (json as { data?: unknown })?.data;
+  if (!Array.isArray(data)) throw new Error("unexpected response");
+  for (const r of data as Record<string, unknown>[]) {
+    const symbol = typeof r?.entity === "string" ? r.entity.trim().toUpperCase() : "";
+    const sub = typeof r?.gics_sub_industry === "string" ? r.gics_sub_industry.trim() : "";
+    const sector = typeof r?.gics_sector === "string" ? r.gics_sector.trim() : "";
+    if (symbol && sub) out.set(symbol, { sector, sub });
+  }
+  return out;
+}
+
+/** The API's sub-industry for a member, or null when it has none or its sector contradicts the member's sector. */
+export function apiSubFor(m: MemberIn, api: Map<string, ApiEntry> | null): string | null {
+  const a = api?.get(m.symbol);
+  if (!a || blank(a.sub)) return null;
+  if (!blank(m.sector) && !blank(a.sector) && !same(m.sector, a.sector)) return null;
+  return a.sub;
+}
+
 /** Members that still need a lookup: no saved name or no saved sub-industry. */
 export const blanksOf = (members: MemberIn[], saved: Map<string, MetaRow>) =>
   members.filter((m) => blank(saved.get(m.symbol)?.name) || blank(saved.get(m.symbol)?.sub_industry));
@@ -112,7 +136,8 @@ export interface MetaPlan {
 }
 
 /**
- * Applies today's source lists to the saved values.
+ * Applies today's sources to the saved values. Blanks only: a saved value is never replaced.
+ * `api` holds /v1/enrich records when that call succeeded; it is the first source for a blank sub-industry.
  * `wiki[index]` is present only for a list that loaded and passed listCoversIndex today.
  * `sec` is present only when the SEC list loaded; it is used for the name, and only when the index's
  * Wikipedia list loaded and does not have the symbol.
@@ -122,18 +147,26 @@ export function planMeta(
   saved: Map<string, MetaRow>,
   wiki: Partial<Record<IndexCode, Map<string, WikiEntry>>>,
   sec: Map<string, string> | null,
+  api: Map<string, ApiEntry> | null = null,
 ): MetaPlan {
   const plan: MetaPlan = { rows: [], merged: new Map(), missing: [], mismatch: [] };
   for (const m of members) {
     const cur = saved.get(m.symbol) ?? emptyRow(m.symbol);
     const next: MetaRow = { ...cur };
+    if (blank(cur.sub_industry)) {
+      const a = api?.get(m.symbol);
+      const sub = apiSubFor(m, api);
+      if (sub) { next.sub_industry = sub; next.sub_source = "api"; }
+      if (a && !blank(a.sector)) next.source_sector = a.sector; // a contradicting API record is flagged below
+    }
     const list = wiki[m.index];
     const w = list?.get(m.symbol);
     if (w) {
-      if (!blank(w.sector)) next.source_sector = w.sector;
+      // The source sector describes where the sub-industry came from: an API-sourced one keeps the API's.
+      if (!blank(w.sector) && next.sub_source !== "api") next.source_sector = w.sector;
       const contradicts = !blank(m.sector) && !blank(w.sector) && !same(m.sector, w.sector);
       if (blank(cur.name) && !blank(w.name)) { next.name = w.name; next.name_source = "wikipedia"; }
-      if (blank(cur.sub_industry) && !blank(w.sub) && !contradicts) { next.sub_industry = w.sub; next.sub_source = "wikipedia"; }
+      if (blank(next.sub_industry) && !blank(w.sub) && !contradicts) { next.sub_industry = w.sub; next.sub_source = "wikipedia"; }
     } else if (list && sec && blank(cur.name)) {
       const name = sec.get(m.symbol);
       if (!blank(name)) { next.name = name!; next.name_source = "sec"; }

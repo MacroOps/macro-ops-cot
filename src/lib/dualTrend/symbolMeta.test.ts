@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
-  blanksOf, cellText, listCoversIndex, normTicker, parseSecNames, parseWikiList, planMeta, sectorOfGroup,
-  type MemberIn, type MetaRow, type WikiEntry,
+  apiSubFor, blanksOf, cellText, listCoversIndex, normTicker, parseEnrich, parseSecNames, parseWikiList, planMeta, sectorOfGroup,
+  type ApiEntry, type MemberIn, type MetaRow, type WikiEntry,
 } from "../../../supabase/functions/_shared/dual-trend/symbol-meta";
 import { buildMemberRows, DT_KEYS, type DtKey } from "./build";
 
@@ -143,6 +143,67 @@ describe("name and sub-industry fill rules", () => {
   it("only symbols with a blank field need a lookup", () => {
     const members = [member("AAPL", "SPX", ""), member("BE", "SPX", ""), member("NEW", "MID", "")];
     expect(blanksOf(members, savedOf(row("AAPL", "Apple", "Hardware"), row("BE", "Bloom", null))).map((m) => m.symbol)).toEqual(["BE", "NEW"]);
+  });
+});
+
+describe("API as the first source for a blank sub-industry", () => {
+  const api = (entries: Record<string, [string, string]>) =>
+    new Map<string, ApiEntry>(Object.entries(entries).map(([s, [sector, sub]]) => [s, { sector, sub }]));
+  const spx = list({
+    VYLR: ["Vylor", "Consumer Staples", "Agricultural Products & Services"],
+    BE: ["Bloom Energy", "Industrials", "Electrical Components & Equipment"],
+  });
+
+  it("reads /v1/enrich records and leaves out a symbol the API has not classified", () => {
+    const m = parseEnrich({ data: [
+      { entity: "ctri", gics_sector: "Industrials", gics_sub_industry: "Construction & Engineering" },
+      { entity: "ADIG", gics_sector: null, gics_sub_industry: null },
+    ] });
+    expect([...m]).toEqual([["CTRI", { sector: "Industrials", sub: "Construction & Engineering" }]]);
+    expect(() => parseEnrich({ error: "x" })).toThrow();
+  });
+
+  it("the API fills a blank sub-industry before Wikipedia, and the name still comes from the list", () => {
+    const p = planMeta([member("BE", "SPX", "Industrials")], savedOf(), { SPX: spx }, null, api({ BE: ["Industrials", "Heavy Electrical Equipment"] }));
+    expect(p.merged.get("BE")).toMatchObject({ name: "Bloom Energy", name_source: "wikipedia", sub_industry: "Heavy Electrical Equipment", sub_source: "api", source_sector: "Industrials" });
+    expect(p.missing).toEqual([]);
+  });
+
+  it("fills a symbol Wikipedia held back, and clears its sector mismatch", () => {
+    const saved = savedOf(row("VYLR", "Vylor", null, { source_sector: "Consumer Staples" }));
+    const p = planMeta([member("VYLR", "SPX", "Financials")], saved, { SPX: spx }, null, api({ VYLR: ["Financials", "Asset Management & Custody Banks"] }));
+    expect(p.merged.get("VYLR")).toMatchObject({ name: "Vylor", sub_industry: "Asset Management & Custody Banks", sub_source: "api", source_sector: "Financials" });
+    expect(p.mismatch).toEqual([]);
+    expect(p.missing).toEqual([]);
+  });
+
+  it("an API null falls through to Wikipedia", () => {
+    const p = planMeta([member("BE", "SPX", "Industrials")], savedOf(), { SPX: spx }, null, api({}));
+    expect(p.merged.get("BE")).toMatchObject({ sub_industry: "Electrical Components & Equipment", sub_source: "wikipedia" });
+  });
+
+  it("never replaces a saved sub-industry with the API's", () => {
+    const saved = savedOf(row("BE", "Bloom Energy", "Electrical Components & Equipment", { sub_source: "wikipedia", source_sector: "Industrials" }));
+    const p = planMeta([member("BE", "SPX", "Industrials")], saved, {}, null, api({ BE: ["Industrials", "Heavy Electrical Equipment"] }));
+    expect(p.rows).toEqual([]);
+    expect(p.merged.get("BE")).toEqual(saved.get("BE"));
+  });
+
+  it("an API sub-industry whose sector contradicts the member's sector is held back and flagged", () => {
+    const a = api({ NEW: ["Energy", "Oil & Gas Drilling"] });
+    expect(apiSubFor(member("NEW", "MID", "Utilities"), a)).toBeNull();
+    const p = planMeta([member("NEW", "MID", "Utilities")], savedOf(row("NEW", "New Co", null)), {}, null, a);
+    expect(p.merged.get("NEW")?.sub_industry).toBeNull();
+    expect(p.mismatch).toEqual([{ symbol: "NEW", index: "MID", api_sector: "Utilities", source_sector: "Energy" }]);
+    expect(p.missing).toEqual([{ symbol: "NEW", index: "MID", fields: ["sub_industry"] }]);
+  });
+
+  it("an API failure changes nothing and the symbol stays listed as missing", () => {
+    const saved = savedOf(row("CTRI", "Centuri Holdings, Inc.", null));
+    const p = planMeta([member("CTRI", "SML", "Industrials")], saved, {}, null, null);
+    expect(p.rows).toEqual([]);
+    expect(p.merged.get("CTRI")).toEqual(saved.get("CTRI"));
+    expect(p.missing).toEqual([{ symbol: "CTRI", index: "SML", fields: ["sub_industry"] }]);
   });
 });
 

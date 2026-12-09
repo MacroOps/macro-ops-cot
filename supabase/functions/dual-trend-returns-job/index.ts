@@ -21,8 +21,8 @@ import {
   workListFromSaved, type DayKind, type FailedSymbol, type PriceRow,
 } from "../_shared/dual-trend/returns-math.ts";
 import {
-  blanksOf, listCoversIndex, parseSecNames, parseWikiList, planMeta, sectorOfGroup, WIKI_PAGES,
-  type IndexCode, type MemberIn, type MetaRow, type MissingMeta, type SectorMismatch, type WikiEntry,
+  apiSubFor, blanksOf, listCoversIndex, parseEnrich, parseSecNames, parseWikiList, planMeta, sectorOfGroup, WIKI_PAGES,
+  type ApiEntry, type IndexCode, type MemberIn, type MetaRow, type MissingMeta, type SectorMismatch, type WikiEntry,
 } from "../_shared/dual-trend/symbol-meta.ts";
 
 const TOKEN_SHA256 = "ff30f2d47b2289038f3d6de6f40ba75d018b95abad363e2433879b7bb5b1a3e2";
@@ -147,6 +147,17 @@ async function metaFetch(url: string): Promise<any> {
   if (!r.ok) { await r.body?.cancel(); throw new Error(`HTTP ${r.status}`); }
   return r.json();
 }
+/** /v1/enrich for up to 50 symbols. One attempt with a short timeout, so a slow API cannot delay the day. */
+async function enrichApi(symbols: string[]): Promise<Map<string, ApiEntry>> {
+  const qs = new URLSearchParams();
+  for (const s of symbols) qs.append("entities", s);
+  for (const f of ["gics_sector", "gics_sub_industry"]) qs.append("include", f); // the API rejects a comma-separated list
+  await throttle();
+  requests++;
+  const r = await fetch(`${BASE}/v1/enrich?${qs}`, { headers: { "X-API-Key": KEY }, signal: AbortSignal.timeout(META_TIMEOUT_MS) });
+  if (!r.ok) { await r.body?.cancel(); throw new Error(`HTTP ${r.status}`); }
+  return parseEnrich(await r.json());
+}
 const short = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 120);
 
 /** Never throws: any failure is reported in `error` and leaves saved values as they are. */
@@ -171,8 +182,24 @@ async function enrichMeta(sb: any, rows: { universe: string; symbol: string }[])
     const blanks = blanksOf(members, saved);
     const wiki: Partial<Record<IndexCode, Map<string, WikiEntry>>> = {};
     let sec: Map<string, string> | null = null;
-    if (blanks.length) {
-      await Promise.all([...new Set(blanks.map((b) => b.index))].map(async (index) => {
+    // First source for a blank sub-industry: our own API. Asked only for symbols whose sub-industry is blank.
+    let apiSubs: Map<string, ApiEntry> | null = null;
+    const noSub = blanks.filter((b) => !saved.get(b.symbol)?.sub_industry?.trim());
+    if (noSub.length) {
+      try {
+        apiSubs = new Map();
+        for (let i = 0; i < noSub.length; i += 50) {
+          for (const [k, v] of await enrichApi(noSub.slice(i, i + 50).map((b) => b.symbol))) apiSubs.set(k, v);
+        }
+      } catch (e) {
+        apiSubs = null;
+        errors.push(`api: ${short(e)}`);
+      }
+    }
+    // The public lists are needed only for what the API could not fill (and for names).
+    const needLists = blanks.filter((b) => !saved.get(b.symbol)?.name?.trim() || !apiSubFor(b, apiSubs));
+    if (needLists.length) {
+      await Promise.all([...new Set(needLists.map((b) => b.index))].map(async (index) => {
         try {
           const page = encodeURIComponent(WIKI_PAGES[index]);
           const j = await metaFetch(`https://en.wikipedia.org/w/api.php?action=parse&page=${page}&prop=text&format=json&formatversion=2&redirects=1`);
@@ -194,14 +221,14 @@ async function enrichMeta(sb: any, rows: { universe: string; symbol: string }[])
         }
       }
     }
-    let plan = planMeta(members, saved, wiki, sec);
+    let plan = planMeta(members, saved, wiki, sec, apiSubs);
     if (plan.rows.length) {
       const now = new Date().toISOString();
       try {
         await upsertChunks(sb, "dual_trend_symbol_meta", plan.rows.map((r) => ({ ...r, updated_at: now, checked_at: now })), "symbol");
       } catch (e) {
         errors.push(`save: ${short(e)}`);
-        plan = planMeta(members, saved, {}, null); // nothing new was saved: show only what is on record
+        plan = planMeta(members, saved, {}, null, null); // nothing new was saved: show only what is on record
       }
     }
     const filled = plan.rows.filter((r) => {
