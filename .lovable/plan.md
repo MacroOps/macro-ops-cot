@@ -97,25 +97,24 @@ Two cautions about the API's values:
 - They are EODHD's classification, the same data I tested directly earlier (155 differences then, 151 now). Neither it nor the public lists is the official S&P assignment. On the mid and small cap differences the public lists often look closer to S&P's current labels (see the examples above), so switching those 147 to the API is a trade of accuracy for consistency.
 - They are a frozen capture, mostly from early October, and the endpoint says it does not refresh them. A few use labels that S&P retired in 2023, such as "Data Processing & Outsourced Services". A later reclassification would not show up unless the API re-captures.
 
-## Proposal
+## Plan (approved direction: API fills blanks only)
 
-Use the API as the first source for sub-industry, keep the public lists for names.
+Nothing saved is replaced. Names stay exactly as they are.
 
-1. In the daily members step, call `/v1/enrich` for all members in batches of 50 (about 31 requests a day, inside the existing throttle).
-2. Sub-industry: when the API returns one, save and show it, replacing the fixed-list or Wikipedia value. This gives one consistent source, always in line with the API sector. It changes 151 values currently on screen and fills the 6 blanks.
-3. When the API returns null (the 4 symbols today), keep what is already saved; if nothing is saved, fall back to Wikipedia as today, then a dash. Never clear a saved value.
-4. Names: unchanged (Wikipedia, then SEC, fill blanks only), since the API has none.
-5. Same safeguards as now: an API or source error never blocks or delays the day and never erases anything; errors go to the run's `meta_error`.
-6. Reporting on the run row: `meta_missing` lists symbols with no API classification and anything still blank; `meta_mismatch` keeps flagging a Wikipedia sub-industry (fallback only) whose sector contradicts the API sector.
-7. Tests for the source order, the null fallback and never clearing a saved value. Update AGENTS.md to match.
+1. In the daily members step, after reading the saved lookup, find members whose sub-industry is blank and ask `/v1/enrich` only for those (batches of 50; normally 0 or 1 request a day, 1 request for today's 6).
+2. Sub-industry source order for a blank: API first, then the Wikipedia list of the same index (as today), otherwise it stays a dash.
+3. Fill blanks only: a saved sub-industry is never overwritten or cleared, whatever its source. The 151 values that differ from the API stay as they are.
+4. Never guess: an API value is used only when the API returns it for that exact symbol and its GICS sector matches the member's API sector; a null is treated as "no value".
+5. Names: unchanged (Wikipedia, then SEC, fill blanks only).
+6. Safeguards unchanged: an API error, a timeout or a bad response never blocks or delays the day and never erases anything; the step moves on to Wikipedia and the error is written to the run's `meta_error`.
+7. Reporting unchanged, on the run row: `meta_missing` lists symbols still blank after both sources; `meta_mismatch` lists a held-back sub-industry whose source sector contradicts the API sector. The saved row records where each value came from (`sub_source = "api"`).
+8. Tests: API fills a blank; API null falls through to Wikipedia; a saved value is never replaced by the API; an API failure changes nothing and is reported. Update AGENTS.md to describe the new source order.
 
-Alternative if you prefer not to change the 151 visible values: use the API only to fill blanks (6 symbols today, plus future additions) and leave every saved value as is. Tell me if you want this instead.
-
-Worth asking the API owner: add company names, classify ADIG, HOS, MSGR and TXCP, and refresh the capture periodically. With names in the API, the Wikipedia/SEC lookup and the fixed lists can be removed.
+Expected result on the next run: VYLR, CTRI, GRDN, INGM, SITE and TGLS get their sub-industry from the API (values in the table above), leaving nothing blank.
 
 ## Technical details
 
-- `supabase/functions/dual-trend-returns-job/index.ts`: add the enrich fetch to the members phase, wrapped so it cannot throw.
-- `supabase/functions/_shared/dual-trend/symbol-meta.ts`: extend the pure planning rules with the API as the first sub-industry source (`sub_source = "api"`); the API value may replace a `fixed list` or `wikipedia` value, a null never replaces anything.
-- `dual_trend_symbol_meta`: no schema change needed (`sub_source`, `source_sector` already exist). `dual-trend-read` and the pages need no change, since they already show the saved value first.
-- Not verified: what the API returns for a member added on the same day, before its capture runs. The null fallback covers that case.
+- `supabase/functions/_shared/dual-trend/symbol-meta.ts`: add the API as the first sub-industry source in the pure planning rules; blanks only.
+- `supabase/functions/dual-trend-returns-job/index.ts`: fetch `/v1/enrich` (repeated `include` params) for blank symbols inside the existing never-throw metadata step; redeploy this function only.
+- No schema change (`sub_source`, `source_sector` already exist). `dual-trend-read`, the pages and the fixed lists are not touched.
+- Not verified: what the API returns for a member added the same day, before its capture runs. A null falls through to Wikipedia and is retried the next day.
