@@ -82,11 +82,19 @@ The API lists 1,507 members today (S&P 500: 503, S&P 400: 400, S&P 600: 604).
 | API has it, page is blank | 6 |
 | Page has it, API is blank | 4 |
 
-Most frequent differences (shown now → API): Office REITs → Diversified REITs (7); Pharmaceuticals → Biotechnology (3); Real Estate Services → Real Estate Development (3); Transaction & Payment Processing Services → Data Processing & Outsourced Services (3); Semiconductors → Semiconductor Materials & Equipment (2); Health Care Facilities → Health Care Services (2).
+Where the 151 are:
+
+- S&P 500 list (`spxUniverse.ts`): 487 of 487 symbols are identical to the API. This list matches the API exactly, consistent with it having been taken from the same data.
+- S&P 400 and 600 list (`midSmlUniverse.ts`): 147 differences (S&P 400: 54, S&P 600: 93). This list was added on 2026-11-16 from the public index constituent lists (its header says so), not from the API, because the API did not offer sub-industries then.
+- The other 4 are values the Wikipedia lookup saved for new additions: BE, OKTA, TWLO (S&P 500) and CHYM (S&P 400).
+
+So the S&P 500 table already shows the API's values; only the mid and small cap tables and the recent additions differ.
+
+Examples (shown now → API): CUZ, KRC, VNO, SLG, DEA, DEI, JBGS: Office REITs → Diversified REITs; EEFT, FOUR, WEX: Transaction & Payment Processing Services → Data Processing & Outsourced Services; ALGM, AMKR: Semiconductors → Semiconductor Materials & Equipment; ACAD, ALKS, PTCT: Pharmaceuticals → Biotechnology; JLL, CWK, MMI: Real Estate Services → Real Estate Development. Some API values look doubtful: SGI (Somnigroup, mattresses): Home Furnishings → Footwear; MOG-A (Moog): Aerospace & Defense → Agricultural & Farm Machinery; VVV (Valvoline): Automotive Retail → Commodity Chemicals; THO (Thor): Leisure Products → Automobile Manufacturers. I can give you the full list of 151 as a spreadsheet.
 
 Two cautions about the API's values:
 
-- They are EODHD's classification, the same data I tested directly earlier (155 differences then, 151 now). Neither it nor the current lists is the official S&P assignment, so I cannot say which side is right on the 151.
+- They are EODHD's classification, the same data I tested directly earlier (155 differences then, 151 now). Neither it nor the public lists is the official S&P assignment. On the mid and small cap differences the public lists often look closer to S&P's current labels (see the examples above), so switching those 147 to the API is a trade of accuracy for consistency.
 - They are a frozen capture, mostly from early October, and the endpoint says it does not refresh them. A few use labels that S&P retired in 2023, such as "Data Processing & Outsourced Services". A later reclassification would not show up unless the API re-captures.
 
 ## Proposal
