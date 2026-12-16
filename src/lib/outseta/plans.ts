@@ -4,6 +4,7 @@ export const COLLECTIVE_PLAN_UIDS = [
   "xmeVBjQV", // Monthly (inactive in billing, still accepted)
   "wQXNjaWK", // Quarterly
   "L9P3JEQJ", // Yearly
+  "MQvDwxWY", // Yearly (new members, $7,500)
   "L9Plrn9J", // Lifetime
 ] as const;
 
