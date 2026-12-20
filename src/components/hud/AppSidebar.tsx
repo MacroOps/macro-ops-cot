@@ -96,12 +96,10 @@ const NAV: Group[] = [
     title: "Positioning (CoT)",
     icon: Activity,
     children: [
-      { title: "Global Positioning", url: "/", access: "staff" },
-      { title: "Asset Detail", url: "/asset/ES", access: "staff" },
-      { title: "Sector Aggregates", url: "/sectors", access: "staff" },
-      { title: "News & Divergence", url: "/news", access: "staff" },
-      { title: "Eurex Positioning", url: "/eurex", access: "collective" },
-      { title: "Offsides (Extremes)", url: "/offsides", access: "collective" },
+      { title: "Global Positioning", url: "/", access: "collective" },
+      { title: "Asset Detail", url: "/asset/ES", access: "collective" },
+      { title: "Sector Aggregates", url: "/sectors", access: "collective" },
+      { title: "News & Divergence", url: "/news", access: "collective" },
     ],
   },
   {

@@ -53,8 +53,10 @@ export function pathAccessTier(pathname: string): AccessTier {
     p === "/portfolio" ||
     p === "/community-alpha" ||
     p === "/tools/position-sizing" ||
-    p === "/eurex" ||
-    p === "/offsides"
+    p === "/" ||
+    p.startsWith("/asset/") ||
+    p === "/sectors" ||
+    p === "/news"
   ) {
     return "collective";
   }
