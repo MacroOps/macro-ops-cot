@@ -40,13 +40,14 @@ export function canAccessTier(tier: AccessTier, f: AccessFlags): boolean {
 }
 
 /**
- * Customer alpha: live Collective routes plus Dual Trend / TPMR / TCTM / TP lab.
+ * Customer alpha: live Collective routes plus Dual Trend / TPMR / TCTM.
  * Remaining hybrid/mock (Overview, Heatmap, macros, etc.) stay Team Plan.
  */
 export function pathAccessTier(pathname: string): AccessTier {
   const p = pathname.split("?")[0] || "/";
 
-  if (p.startsWith("/signals/") || p.startsWith("/tp/") || p.startsWith("/tpmr/")) return "tp";
+  // Signals Lab (/signals/*, other /tp/*) is Team Plan only and falls through to "staff".
+  if (p === "/tp/dean-portfolio" || p.startsWith("/tpmr/")) return "tp";
 
   if (
     p === "/classic-hud" ||
@@ -72,6 +73,6 @@ export function canAccessPath(pathname: string, f: AccessFlags): boolean {
 export function homePath(f: AccessFlags): string {
   if (f.isStaff) return "/overview";
   if (f.isCollective) return "/classic-hud";
-  if (f.isTurningPoint) return "/signals/rankings";
+  if (f.isTurningPoint) return "/tpmr/market-overview";
   return "/classic-hud";
 }

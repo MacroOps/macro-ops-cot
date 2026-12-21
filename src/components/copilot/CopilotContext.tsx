@@ -55,10 +55,6 @@ const ROUTE_LABELS: Array<{ pattern: string; label: string }> = [
   { pattern: "/tpmr/market-overview", label: "TPMR · Market Overview" },
   { pattern: "/tpmr/dual-trend", label: "TPMR · Dual Trend" },
   { pattern: "/tpmr/tctm-guide", label: "TPMR · TCTM Guide" },
-  { pattern: "/tp/breadth", label: "TP · Breadth" },
-  { pattern: "/tp/trend-signals", label: "TP · Trend Signals" },
-  { pattern: "/tp/risk-composite", label: "TP · Risk Composite" },
-  { pattern: "/tp/sector-trends", label: "TP · Sector Trends" },
   { pattern: "/portfolio", label: "Macro Portfolio" },
   { pattern: "/classic-hud", label: "Classic HUD" },
 ];

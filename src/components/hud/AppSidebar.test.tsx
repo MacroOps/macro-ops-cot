@@ -40,3 +40,25 @@ describe("Positioning sidebar access", () => {
     expect(screen.getByRole("link", { name: "Dual Trend Portfolio" })).toBeInTheDocument();
   });
 });
+
+describe("Signals Lab sidebar access", () => {
+  it.each(["collective", "tp"] as const)("hides Signals Lab from %s", (tier) => {
+    showSidebar(tier);
+    expect(screen.queryByRole("button", { name: "Signals Lab" })).not.toBeInTheDocument();
+    for (const name of ["Explorer", "Scanner", "Rankings", "Trend Signals", "Risk Composite", "Sector Trends"]) {
+      expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+    }
+    expect(screen.getByRole("link", { name: "Dual Trend Portfolio" })).toBeInTheDocument();
+  });
+
+  it("keeps Signals Lab for staff", () => {
+    showSidebar("staff");
+    fireEvent.click(screen.getByRole("button", { name: "Signals Lab" }));
+    for (const [name, path] of [
+      ["Explorer", "/signals/explorer"], ["Scanner", "/signals/scanner"], ["Rankings", "/signals/rankings"],
+      ["Trend Signals", "/tp/trend-signals"], ["Risk Composite", "/tp/risk-composite"], ["Sector Trends", "/tp/sector-trends"],
+    ]) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", path);
+    }
+  });
+});
