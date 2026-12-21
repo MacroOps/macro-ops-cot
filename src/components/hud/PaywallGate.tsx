@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useOutseta } from "@outseta/react";
 import { signOutOfOutseta } from "@/lib/outseta/session";
 import { dropSavedSession } from "@/lib/outseta/sessionGate";
@@ -43,6 +44,11 @@ export function PaywallGate({ signedIn }: { signedIn: boolean }) {
 /** Shown instead of the loader when the session could not be confirmed in time. */
 export function SessionUnconfirmedGate() {
   const reload = () => window.location.reload();
+  // Outseta's script keeps the whole page invisible while its own check is pending.
+  // That check is what failed to finish, so lift the cover or this panel is never seen.
+  useEffect(() => {
+    document.getElementById("o-hide-body")?.remove();
+  }, []);
   return (
     <div className="flex-1 flex items-center justify-center px-4 py-16">
       <div className="max-w-md w-full hud-panel p-6 space-y-4">
