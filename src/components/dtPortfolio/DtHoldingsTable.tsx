@@ -4,7 +4,7 @@ import { fmtDateShort, fmtNum, fmtPct, fmtUsd, toneClass } from "@/lib/dtPortfol
 import { holdingWeights, sortHoldings } from "@/lib/dtPortfolio/view";
 
 const COLS =
-  "grid grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_5.5rem_6rem_6.5rem_7rem_7.5rem_6.5rem] gap-x-3 items-center px-3";
+  "grid grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_5.5rem_6rem_6.5rem_7rem_7.5rem_6.5rem_6.5rem] gap-x-3 items-center px-3";
 // Percent-only layout (dollar amounts hidden): weight and gain %, no shares, prices or dollars.
 const COLS_PCT = "grid grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_6.5rem_6.5rem] gap-x-3 items-center px-3";
 
@@ -33,7 +33,7 @@ export function DtHoldingsTable({
         <span className="hud-label">Positions</span>
       </div>
       <div className="overflow-x-auto pb-1">
-        <div className={showAmounts ? "min-w-[60rem]" : "min-w-[34rem]"}>
+        <div className={showAmounts ? "min-w-[67rem]" : "min-w-[34rem]"}>
           <div className={`${cols} py-1.5 border-b border-border text-[9px] uppercase tracking-wider text-muted-foreground`}>
             <div>Symbol</div>
             <div>Name</div>
@@ -42,7 +42,8 @@ export function DtHoldingsTable({
             {showAmounts && <div className="text-right">Avg cost</div>}
             {showAmounts && <div className="text-right">Price</div>}
             {showAmounts && <div className="text-right">Value</div>}
-            <div className="text-right">{showAmounts ? "Cost basis" : "Weight"}</div>
+            {showAmounts && <div className="text-right">Cost basis</div>}
+            <div className="text-right">Weight</div>
             {showAmounts && <div className="text-right">Gain</div>}
             {!showAmounts && <div className="text-right">Gain %</div>}
           </div>
@@ -67,11 +68,10 @@ export function DtHoldingsTable({
                   </div>
                 )}
                 {showAmounts && <div className="tabular-nums text-right">{fmtUsd(h.marketValue)}</div>}
-                {showAmounts ? (
+                {showAmounts && (
                   <div className="tabular-nums text-right">{fmtUsd(h.costBasis)}</div>
-                ) : (
-                  <div className="tabular-nums text-right">{fmtPct(weights.get(h.symbol) ?? null)}</div>
                 )}
+                <div className="tabular-nums text-right">{fmtPct(weights.get(h.symbol) ?? null)}</div>
                 {showAmounts ? (
                   <div className={`tabular-nums text-right ${toneClass(gain)}`}>
                     {gain === null ? "N/A" : fmtUsd(gain)}
@@ -83,21 +83,18 @@ export function DtHoldingsTable({
               </div>
             );
           })}
-          <div className={`${cols} py-1.5 border-b border-border/60 text-xs`} data-testid="dt-cash-row">
-            <div className="font-semibold text-surface-foreground">Cash</div>
-            <div className="text-muted-foreground truncate">Cash</div>
-            <div className="text-muted-foreground truncate">Cash</div>
-            {showAmounts && <div className="tabular-nums text-right text-muted-foreground">N/A</div>}
-            {showAmounts && <div className="tabular-nums text-right text-muted-foreground">N/A</div>}
-            {showAmounts && <div className="tabular-nums text-right text-muted-foreground">N/A</div>}
+          <div className={`${cols} py-2 border-t border-border bg-muted/30 text-xs text-muted-foreground`} data-testid="dt-cash-row">
+            <div className="font-medium">Cash</div>
+            <div>—</div>
+            <div>—</div>
+            {showAmounts && <div className="tabular-nums text-right">—</div>}
+            {showAmounts && <div className="tabular-nums text-right">—</div>}
+            {showAmounts && <div className="tabular-nums text-right">—</div>}
             {/* Percent only: no derived dollar amount for cash. */}
-            {showAmounts && <div className="tabular-nums text-right">{fmtPct(cashPct)}</div>}
-            {showAmounts ? (
-              <div className="tabular-nums text-right text-muted-foreground">N/A</div>
-            ) : (
-              <div className="tabular-nums text-right">{fmtPct(cashPct)}</div>
-            )}
-            <div className="tabular-nums text-right text-muted-foreground">N/A</div>
+            {showAmounts && <div className="tabular-nums text-right">—</div>}
+            {showAmounts && <div className="tabular-nums text-right">—</div>}
+            <div className="tabular-nums text-right">{fmtPct(cashPct)}</div>
+            <div className="tabular-nums text-right">—</div>
           </div>
         </div>
       </div>

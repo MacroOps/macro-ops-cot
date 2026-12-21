@@ -44,9 +44,9 @@ export function DtSectorTable({
               <span className="tabular-nums text-right text-muted-foreground">{fmtPct(r.pct)}</span>
             </li>
           ))}
-          <li className={`grid gap-3 items-center px-3 py-1.5 text-xs ${cols}`} data-testid="dt-sector-cash">
-            <span className="truncate text-surface-foreground">Cash</span>
-            {showAmounts && <span className="tabular-nums text-right text-muted-foreground">N/A</span>}
+          <li className={`grid gap-3 items-center px-3 py-2 bg-muted/30 text-xs text-muted-foreground ${cols}`} data-testid="dt-sector-cash">
+            <span className="truncate font-medium">Cash</span>
+            {showAmounts && <span className="tabular-nums text-right">—</span>}
             <span className="tabular-nums text-right text-muted-foreground">{fmtPct(cashPct)}</span>
           </li>
         </ul>
