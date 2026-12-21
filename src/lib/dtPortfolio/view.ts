@@ -93,13 +93,34 @@ export function panePoints(series: DtDay[], prices: SpxPrice[]): PanePoint[] {
 }
 
 /**
- * Each priced holding's share of the priced holdings' total value, in percent (sums to 100).
- * Unpriced holdings are not in the map. Used when dollar amounts are hidden.
+ * Total portfolio value (priced holdings + cash) implied by the priced holdings' value and the
+ * Cash card's cash %: priced / (1 - cash / 100). The cash % is taken as given so positions,
+ * sectors and cash add up to 100%. Null when either input is missing or unusable.
  */
-export function holdingWeights(holdings: DtHolding[]): Map<string, number> {
+export function portfolioTotal(pricedUsd: number | null | undefined, cashPct: number | null | undefined): number | null {
+  if (cashPct == null || !Number.isFinite(cashPct) || cashPct < 0 || cashPct >= 100) return null;
+  if (pricedUsd == null || !Number.isFinite(pricedUsd) || pricedUsd <= 0) return null;
+  return pricedUsd / (1 - cashPct / 100);
+}
+
+/**
+ * Each priced holding's share of the total portfolio (priced holdings + cash), in percent.
+ * Together with cashPct the weights sum to 100. Unpriced holdings are not in the map; the map is
+ * empty when the cash % or priced value is unavailable.
+ */
+export function holdingWeights(holdings: DtHolding[], cashPct: number | null | undefined): Map<string, number> {
   const priced = holdings.filter((h): h is DtHolding & { marketValue: number } => h.marketValue !== null);
-  const total = priced.reduce((s, h) => s + h.marketValue, 0);
-  return new Map(priced.map((h) => [h.symbol, total > 0 ? (h.marketValue / total) * 100 : 0]));
+  const total = portfolioTotal(priced.reduce((s, h) => s + h.marketValue, 0), cashPct);
+  if (total === null) return new Map();
+  return new Map(priced.map((h) => [h.symbol, (h.marketValue / total) * 100]));
+}
+
+export type SectorWeightRow = { sector: string; usd: number; pct: number | null };
+
+/** Sector rows re-weighted to the total portfolio (priced holdings + cash). pct is null when cash is unavailable. */
+export function sectorWeights(rows: Array<{ sector: string; usd: number }>, cashPct: number | null | undefined): SectorWeightRow[] {
+  const total = portfolioTotal(rows.reduce((s, r) => s + r.usd, 0), cashPct);
+  return rows.map((r) => ({ sector: r.sector, usd: r.usd, pct: total === null ? null : (r.usd / total) * 100 }));
 }
 
 /**

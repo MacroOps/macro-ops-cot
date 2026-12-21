@@ -159,8 +159,8 @@ function PortfolioBody({ data, showAmounts }: { data: DtPortfolioData; showAmoun
       <StatGrid data={data} showAmounts={showAmounts} />
       <div className="px-4 pb-4 space-y-4">
         <DtPortfolioPanes series={data.series} prices={data.spxPrices ?? []} />
-        <DtSectorTable rows={data.metrics?.sectors.rows} pricedUsd={data.metrics?.sectors.pricedUsd} showAmounts={showAmounts} />
-        <DtHoldingsTable holdings={data.holdings} showAmounts={showAmounts} />
+        <DtSectorTable rows={data.metrics?.sectors.rows} cashPct={data.metrics?.performance.cashPct} showAmounts={showAmounts} />
+        <DtHoldingsTable holdings={data.holdings} cashPct={data.metrics?.performance.cashPct} showAmounts={showAmounts} />
         <DtTransactionsPanel transactions={data.transactions} asOf={data.transactionsAsOf} showAmounts={showAmounts} />
         <DataNotes data={data} showAmounts={showAmounts} />
       </div>

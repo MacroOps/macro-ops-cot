@@ -4,26 +4,30 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import type { DtTransaction } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 import type { DtSectorRow } from "../../../supabase/functions/_shared/dt-portfolio/metrics";
 import { fmtDateShort, fmtNum, fmtPct, fmtUsd, toneClass } from "@/lib/dtPortfolio/format";
+import { sectorWeights } from "@/lib/dtPortfolio/view";
 
 /**
- * Sector mix of the priced holdings. Shares are of the priced total, not of the whole portfolio.
+ * Sector mix as a share of the whole portfolio (priced holdings + cash), with a Cash entry from the
+ * Cash card's % so the shares sum to 100. Cash shows its percent only, never a derived dollar amount.
  * With showAmounts off, only the share column is shown.
  */
 export function DtSectorTable({
-  rows,
-  pricedUsd,
+  rows: sectorRows,
+  cashPct,
   showAmounts,
 }: {
   rows: DtSectorRow[] | undefined;
-  pricedUsd: number | undefined;
+  cashPct: number | null | undefined;
   showAmounts: boolean;
 }) {
+  const rows = sectorRows ? sectorWeights(sectorRows, cashPct) : undefined;
+  const cols = showAmounts ? "grid-cols-[minmax(0,1fr)_6.5rem_5rem]" : "grid-cols-[minmax(0,1fr)_5rem]";
   return (
     <div className="hud-panel overflow-hidden">
       <div className="px-3 py-2 border-b border-border flex items-center justify-between gap-2">
         <span className="hud-label">Sector mix</span>
         <span className="text-[10px] text-muted-foreground">
-          Share of priced holdings{showAmounts ? ` · ${fmtUsd(pricedUsd)}` : ""}
+          Share of portfolio
         </span>
       </div>
       {!rows?.length ? (
@@ -33,13 +37,18 @@ export function DtSectorTable({
           {rows.map((r) => (
             <li
               key={r.sector}
-              className={`grid gap-3 items-center px-3 py-1.5 text-xs ${showAmounts ? "grid-cols-[minmax(0,1fr)_6.5rem_5rem]" : "grid-cols-[minmax(0,1fr)_5rem]"}`}
+              className={`grid gap-3 items-center px-3 py-1.5 text-xs ${cols}`}
             >
               <span className="truncate text-surface-foreground">{r.sector}</span>
               {showAmounts && <span className="tabular-nums text-right">{fmtUsd(r.usd)}</span>}
               <span className="tabular-nums text-right text-muted-foreground">{fmtPct(r.pct)}</span>
             </li>
           ))}
+          <li className={`grid gap-3 items-center px-3 py-1.5 text-xs ${cols}`} data-testid="dt-sector-cash">
+            <span className="truncate text-surface-foreground">Cash</span>
+            {showAmounts && <span className="tabular-nums text-right text-muted-foreground">N/A</span>}
+            <span className="tabular-nums text-right text-muted-foreground">{fmtPct(cashPct)}</span>
+          </li>
         </ul>
       )}
     </div>

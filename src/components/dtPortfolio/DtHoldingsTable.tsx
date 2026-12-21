@@ -10,12 +10,21 @@ const COLS_PCT = "grid grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_6.5rem_6.
 
 /**
  * Positions. With showAmounts off, shares, prices, values and dollar gains are hidden. Weight is the
- * share of the priced holdings' value; gain % is on cost. Price and gain % together would reveal
+ * share of the total portfolio (priced holdings + cash); a Cash row shows the Cash card's % so the
+ * weights sum to 100. The Cash row never shows a dollar amount. Gain % is on cost. Price and gain % together would reveal
  * the average cost, so the price is hidden too.
  */
-export function DtHoldingsTable({ holdings, showAmounts }: { holdings: DtHolding[]; showAmounts: boolean }) {
+export function DtHoldingsTable({
+  holdings,
+  cashPct,
+  showAmounts,
+}: {
+  holdings: DtHolding[];
+  cashPct: number | null | undefined;
+  showAmounts: boolean;
+}) {
   const rows = useMemo(() => sortHoldings(holdings), [holdings]);
-  const weights = useMemo(() => holdingWeights(holdings), [holdings]);
+  const weights = useMemo(() => holdingWeights(holdings, cashPct), [holdings, cashPct]);
   const cols = showAmounts ? COLS : COLS_PCT;
 
   return (
@@ -74,6 +83,22 @@ export function DtHoldingsTable({ holdings, showAmounts }: { holdings: DtHolding
               </div>
             );
           })}
+          <div className={`${cols} py-1.5 border-b border-border/60 text-xs`} data-testid="dt-cash-row">
+            <div className="font-semibold text-surface-foreground">Cash</div>
+            <div className="text-muted-foreground truncate">Cash</div>
+            <div className="text-muted-foreground truncate">Cash</div>
+            {showAmounts && <div className="tabular-nums text-right text-muted-foreground">N/A</div>}
+            {showAmounts && <div className="tabular-nums text-right text-muted-foreground">N/A</div>}
+            {showAmounts && <div className="tabular-nums text-right text-muted-foreground">N/A</div>}
+            {/* Percent only: no derived dollar amount for cash. */}
+            {showAmounts && <div className="tabular-nums text-right">{fmtPct(cashPct)}</div>}
+            {showAmounts ? (
+              <div className="tabular-nums text-right text-muted-foreground">N/A</div>
+            ) : (
+              <div className="tabular-nums text-right">{fmtPct(cashPct)}</div>
+            )}
+            <div className="tabular-nums text-right text-muted-foreground">N/A</div>
+          </div>
         </div>
       </div>
     </div>

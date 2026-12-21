@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DtDay, DtTransaction } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
-import { cashPoints, cashZone, holdingWeights, panePoints, realizedReturnPct, rebaseSeries, sortHoldings, spxPricePoints } from "./view";
+import { cashPoints, cashZone, holdingWeights, panePoints, portfolioTotal, realizedReturnPct, rebaseSeries, sectorWeights, sortHoldings, spxPricePoints } from "./view";
 
 describe("cashZone", () => {
   it("puts exactly 20 in BULLISH and exactly 50 in BEARISH", () => {
@@ -71,15 +71,46 @@ describe("spxPricePoints", () => {
 });
 
 describe("holdingWeights", () => {
-  it("gives each priced holding its share of the priced total, and leaves unpriced ones out", () => {
-    const w = holdingWeights([holding("XLE", 5000), holding("IBB", 3000), holding("SPYM", null, 120000)]);
-    expect(w.get("XLE")).toBeCloseTo(62.5);
-    expect(w.get("IBB")).toBeCloseTo(37.5);
+  it("weights each priced holding by total portfolio value (priced + cash); with cash they sum to 100", () => {
+    // Priced 8,000 with 20% cash -> total 10,000.
+    const w = holdingWeights([holding("XLE", 5000), holding("IBB", 3000), holding("SPYM", null, 120000)], 20);
+    expect(w.get("XLE")).toBeCloseTo(50);
+    expect(w.get("IBB")).toBeCloseTo(30);
     expect(w.has("SPYM")).toBe(false);
+    expect([...w.values()].reduce((s, v) => s + v, 0) + 20).toBeCloseTo(100);
   });
 
-  it("is empty when nothing is priced", () => {
-    expect(holdingWeights([holding("SPYM", null, 120000)]).size).toBe(0);
+  it("with 0% cash the priced holdings sum to 100", () => {
+    const w = holdingWeights([holding("XLE", 5000), holding("IBB", 3000)], 0);
+    expect(w.get("XLE")).toBeCloseTo(62.5);
+    expect(w.get("IBB")).toBeCloseTo(37.5);
+  });
+
+  it("is empty when nothing is priced or the cash % is unavailable", () => {
+    expect(holdingWeights([holding("SPYM", null, 120000)], 20).size).toBe(0);
+    expect(holdingWeights([holding("XLE", 5000)], null).size).toBe(0);
+    expect(holdingWeights([holding("XLE", 5000)], 100).size).toBe(0);
+  });
+});
+
+describe("portfolioTotal", () => {
+  it("is priced value / (1 - cash %)", () => {
+    expect(portfolioTotal(8000, 20)).toBeCloseTo(10000);
+    expect(portfolioTotal(8000, null)).toBeNull();
+    expect(portfolioTotal(0, 20)).toBeNull();
+  });
+});
+
+describe("sectorWeights", () => {
+  it("uses the same total portfolio value, so sectors plus cash sum to 100", () => {
+    const rows = sectorWeights([{ sector: "Healthcare", usd: 6000 }, { sector: "Energy", usd: 2000 }], 20);
+    expect(rows[0].pct).toBeCloseTo(60);
+    expect(rows[1].pct).toBeCloseTo(20);
+    expect(rows.reduce((s, r) => s + (r.pct ?? 0), 0) + 20).toBeCloseTo(100);
+  });
+
+  it("leaves percentages unavailable when the cash % is missing", () => {
+    expect(sectorWeights([{ sector: "Energy", usd: 2000 }], null)[0].pct).toBeNull();
   });
 });
 
