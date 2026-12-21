@@ -11,6 +11,24 @@ vi.mock("@/hooks/useCollectiveAccess", () => ({
 vi.mock("@outseta/react", () => ({ useOutseta: () => ({ user: null }) }));
 vi.mock("@/components/hud/ThemeProvider", () => ({ useTheme: () => ({ theme: "light", toggle: vi.fn() }) }));
 vi.mock("@/components/hud/AlertsInbox", () => ({ AlertsInbox: () => null }));
+vi.mock("@/lib/workspaces", () => ({
+  listWorkspaces: () => [{ id: "research-desk", name: "Research Desk", items: [] }],
+  createWorkspace: vi.fn(),
+}));
+
+const DUAL_TREND_LINKS = [
+  ["S&P 500", "/tpmr/dual-trend/sp500"],
+  ["S&P 400", "/tpmr/dual-trend/sp400"],
+  ["S&P 600", "/tpmr/dual-trend/sp600"],
+  ["ETF Sector", "/tpmr/dual-trend/etf-sector"],
+  ["ETF Industry", "/tpmr/dual-trend/etf-industry"],
+  ["ETF Thematic", "/tpmr/dual-trend/etf-thematic"],
+  ["ETF Global", "/tpmr/dual-trend/etf-global"],
+  ["ETF Index / Style / Factor", "/tpmr/dual-trend/etf-style-factor"],
+  ["ETF Commodity / Crypto", "/tpmr/dual-trend/etf-commodity-crypto"],
+  ["Gold & Silver Miners", "/tpmr/dual-trend/gold-silver-miners"],
+  ["Thematic Stocks", "/tpmr/dual-trend/thematic"],
+] as const;
 
 function showSidebar(tier: "collective" | "tp" | "staff") {
   Object.assign(access, { isCollective: tier === "collective", isTurningPoint: tier === "tp", isStaff: tier === "staff" });
@@ -60,5 +78,39 @@ describe("Signals Lab sidebar access", () => {
     ]) {
       expect(screen.getByRole("link", { name })).toHaveAttribute("href", path);
     }
+  });
+});
+
+describe("Turning Point-only sidebar layout", () => {
+  it("keeps Dual Trend expanded without a toggle and hides My Workspaces", () => {
+    showSidebar("tp");
+
+    expect(screen.getByText("Workspaces", { exact: true })).toBeInTheDocument();
+    expect(screen.queryByText("My Workspaces", { exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Research Desk/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New workspace" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dual Trend" })).not.toBeInTheDocument();
+    expect(screen.getByText("Dual Trend", { exact: true })).toBeInTheDocument();
+    for (const [name, path] of DUAL_TREND_LINKS) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", path);
+    }
+  });
+
+  it.each(["collective", "staff"] as const)("keeps Dual Trend collapsible and My Workspaces visible for %s", (tier) => {
+    showSidebar(tier);
+
+    expect(screen.getByText("My Workspaces", { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Research Desk/ })).toHaveAttribute("href", "/workspace/research-desk");
+    expect(screen.getByRole("button", { name: "New workspace" })).toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "Dual Trend" });
+    expect(screen.queryByRole("link", { name: "S&P 500" })).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    for (const [name, path] of DUAL_TREND_LINKS) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", path);
+    }
+
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("link", { name: "S&P 500" })).not.toBeInTheDocument();
   });
 });

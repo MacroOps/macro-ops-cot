@@ -172,6 +172,7 @@ export function AppSidebar() {
   const { theme } = useTheme();
   const logoSrc = theme === "dark" ? foundationMacroLogoDark : foundationMacroLogo;
   const flags: AccessFlags = { isCollective, isTurningPoint, isStaff };
+  const turningPointOnly = isTurningPoint && !isCollective && !isStaff;
   const nav = NAV.map((item) => {
     if (item.children) {
       const children = item.children.filter((c) => canAccessTier(c.access ?? "staff", flags));
@@ -217,6 +218,7 @@ export function AppSidebar() {
                     item={item}
                     pathname={pathname}
                     collapsed={collapsed}
+                    alwaysExpanded={turningPointOnly && item.title === "Dual Trend"}
                   />
                 ) : (
                   <SidebarMenuItem key={item.title}>
@@ -237,7 +239,7 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <WorkspacesGroup collapsed={collapsed} pathname={pathname} />
+        {!turningPointOnly && <WorkspacesGroup collapsed={collapsed} pathname={pathname} />}
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border space-y-1">
@@ -394,10 +396,12 @@ function NavGroup({
   item,
   pathname,
   collapsed,
+  alwaysExpanded,
 }: {
   item: Group;
   pathname: string;
   collapsed: boolean;
+  alwaysExpanded: boolean;
 }) {
   const hasActiveChild = !!item.children?.some((c) => isLeafActive(pathname, c.url));
   const [open, setOpen] = useState(hasActiveChild);
@@ -424,35 +428,50 @@ function NavGroup({
     );
   }
 
+  const menuSub = (
+    <SidebarMenuSub>
+      {item.children!.map((c) => (
+        <SidebarMenuSubItem key={c.url}>
+          <SidebarMenuSubButton asChild isActive={isLeafActive(pathname, c.url)}>
+            <NavLink to={c.url} className="text-xs">
+              {c.title}
+            </NavLink>
+          </SidebarMenuSubButton>
+        </SidebarMenuSubItem>
+      ))}
+    </SidebarMenuSub>
+  );
+
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="group/collapsible">
+    <Collapsible
+      open={alwaysExpanded || open}
+      onOpenChange={alwaysExpanded ? undefined : setOpen}
+      className="group/collapsible"
+    >
       <SidebarMenuItem>
-        <CollapsibleTrigger asChild>
-          <SidebarMenuButton
-            isActive={hasActiveChild}
-            tooltip={item.title}
-            className="w-full"
-          >
-            <item.icon className="h-4 w-4 shrink-0" />
-            <span className="text-xs flex-1 text-left">{item.title}</span>
-            <ChevronDown
-              className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`}
-            />
+        {alwaysExpanded ? (
+          <SidebarMenuButton asChild isActive={hasActiveChild} tooltip={item.title} className="w-full">
+            <div>
+              <item.icon className="h-4 w-4 shrink-0" />
+              <span className="text-xs flex-1 text-left">{item.title}</span>
+            </div>
           </SidebarMenuButton>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <SidebarMenuSub>
-            {item.children!.map((c) => (
-              <SidebarMenuSubItem key={c.url}>
-                <SidebarMenuSubButton asChild isActive={isLeafActive(pathname, c.url)}>
-                  <NavLink to={c.url} className="text-xs">
-                    {c.title}
-                  </NavLink>
-                </SidebarMenuSubButton>
-              </SidebarMenuSubItem>
-            ))}
-          </SidebarMenuSub>
-        </CollapsibleContent>
+        ) : (
+          <CollapsibleTrigger asChild>
+            <SidebarMenuButton
+              isActive={hasActiveChild}
+              tooltip={item.title}
+              className="w-full"
+            >
+              <item.icon className="h-4 w-4 shrink-0" />
+              <span className="text-xs flex-1 text-left">{item.title}</span>
+              <ChevronDown
+                className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`}
+              />
+            </SidebarMenuButton>
+          </CollapsibleTrigger>
+        )}
+        <CollapsibleContent>{menuSub}</CollapsibleContent>
       </SidebarMenuItem>
     </Collapsible>
   );
