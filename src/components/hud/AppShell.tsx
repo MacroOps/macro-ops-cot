@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
-import { PaywallGate } from "./PaywallGate";
+import { PaywallGate, SessionUnconfirmedGate } from "./PaywallGate";
 import { Circle, ExternalLink, Slack } from "lucide-react";
 import { RegimeRibbon } from "./RegimeRibbon";
 import { GlobalScrubber } from "./GlobalScrubber";
@@ -90,7 +90,7 @@ export function AppShell({
   hideRibbon?: boolean;
   fillViewport?: boolean;
 }) {
-  const { isLoading, signedIn, hasAccess, isCollective, isTurningPoint, isStaff, canViewAs, viewAs } = useEntitlements();
+  const { isLoading, sessionUnconfirmed, signedIn, hasAccess, isCollective, isTurningPoint, isStaff, canViewAs, viewAs } = useEntitlements();
   const { pathname } = useLocation();
 
   if (isLoading) {
@@ -100,6 +100,15 @@ export function AppShell({
         <div className="flex-1 flex items-center justify-center">
           <HudLoader />
         </div>
+      </div>
+    );
+  }
+
+  if (sessionUnconfirmed) {
+    return (
+      <div className="min-h-screen flex flex-col w-full bg-background">
+        <ShellHeader title={title} showSidebarTrigger={false} />
+        <SessionUnconfirmedGate />
       </div>
     );
   }

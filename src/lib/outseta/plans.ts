@@ -46,7 +46,7 @@ export function planUidFromJwt(token: string): string | null {
   return jwtPayload(token)?.["outseta:planUid"] as string | null ?? null;
 }
 
-function jwtPayload(token: string): Record<string, unknown> | null {
+export function jwtPayload(token: string): Record<string, unknown> | null {
   try {
     const seg = token.split(".")[1];
     if (!seg) return null;

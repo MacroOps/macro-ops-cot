@@ -10,9 +10,58 @@ import {
   type ViewAsMode,
 } from "@/lib/outseta/entitlements";
 import { readViewAs, writeViewAs } from "@/lib/outseta/viewAs";
+import {
+  SESSION_WAIT_MS,
+  dropSavedSession,
+  hasOutsetaEmbed,
+  readSessionToken,
+  resolveSessionGate,
+  type SessionToken,
+} from "@/lib/outseta/sessionGate";
+
+/**
+ * Whether the session is confirmed. The provider alone can stay "loading" forever when
+ * Outseta rejects or removes a saved session, so this also watches the token and the clock.
+ */
+function useSessionGate(providerLoading: boolean) {
+  const [token, setToken] = useState<SessionToken>(readSessionToken);
+  const [timedOut, setTimedOut] = useState(false);
+
+  useEffect(() => {
+    if (!providerLoading) {
+      setTimedOut(false);
+      return;
+    }
+    const check = () => setToken(readSessionToken());
+    check();
+    const poll = window.setInterval(check, 400);
+    const limit = window.setTimeout(() => setTimedOut(true), SESSION_WAIT_MS);
+    return () => {
+      window.clearInterval(poll);
+      window.clearTimeout(limit);
+    };
+  }, [providerLoading]);
+
+  const gate = resolveSessionGate({
+    providerLoading,
+    embedPresent: hasOutsetaEmbed(),
+    token,
+    nowMs: Date.now(),
+    timedOut,
+  });
+
+  useEffect(() => {
+    if (gate !== "expired") return;
+    dropSavedSession();
+    setToken(readSessionToken());
+  }, [gate]);
+
+  return gate;
+}
 
 export function useEntitlements() {
-  const { user, isLoading } = useOutseta();
+  const { user, isLoading: providerLoading } = useOutseta();
+  const gate = useSessionGate(providerLoading);
   const fromUser = user?.Account?.CurrentSubscription?.Plan?.Uid ?? null;
   const [jwtPlan, setJwtPlan] = useState<string | null | undefined>(undefined);
   const [viewAs, setViewAsState] = useState<ViewAsMode>(readViewAs);
@@ -48,7 +97,9 @@ export function useEntitlements() {
   }, []);
 
   return {
-    isLoading: isLoading || waitingOnJwt,
+    isLoading: gate === "loading" || (gate === "ready" && waitingOnJwt),
+    /** Outseta did not answer in time (or its script is missing): show the recovery panel. */
+    sessionUnconfirmed: gate === "unconfirmed",
     signedIn: !!user,
     planUid,
     hasAccess: hasProductAccess(flags),
