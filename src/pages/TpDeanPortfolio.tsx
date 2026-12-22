@@ -46,7 +46,9 @@ function Notices({ data }: { data: DtPortfolioData }) {
   return (
     <div className="px-4 pt-4 space-y-2">
       {data.pricesStatus === "unavailable" && (
-        <Notice tone="warn">Saved prices could not be loaded. Unrealized return shows N/A.</Notice>
+        <Notice tone="warn">
+          Saved prices could not be loaded.{SHOW_RETURN_CARDS && " Unrealized return shows N/A."}
+        </Notice>
       )}
       {spxUnavailable && (
         <Notice tone="warn">S&amp;P 500 prices could not be loaded. S&amp;P 500 performance and price are unavailable.</Notice>
@@ -62,7 +64,7 @@ function StatGrid({ data }: { data: DtPortfolioData }) {
   const hasCost = (m?.unrealized.costUsd ?? 0) > 0;
   const realizedPct = realizedReturnPct(data.transactions);
   return (
-    <div className="px-4 py-4 grid grid-cols-2 md:grid-cols-4 gap-2">
+    <div className="px-4 py-4 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2">
       <Stat
         label="Return since 12/31/2025"
         value={fmtPct(p?.returnPct, { sign: true })}
