@@ -1,12 +1,13 @@
 // DT Portfolio reader: Turning Point, Collective or Team Plan only.
-// Reads Dean's "DT Portfolio" and "DT Transactions" tabs on the server (the browser never
-// sees the sheet), rebuilds the holdings, and values them with the closes saved in
-// dt_portfolio_prices (service-role only). Missing prices stay null so the page shows N/A.
+// Reads Dean's "DT Portfolio", "DT Transactions" and "Holdings" tabs on the server (the browser
+// never sees the sheet). The page's positions and sector mix come from the Holdings tab. The
+// transaction-based holdings are still rebuilt and valued with the closes saved in
+// dt_portfolio_prices (service-role only) for the unrealized return.
 // When saved prices are older than 6 hours it refreshes them in the background.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { claimsFromOutsetaJwt, isCollectivePlanUid, isStaffPlanUid, isTurningPointPlanUid } from "../_shared/outseta-jwt.ts";
-import { parseDtPortfolioSeries, parseDtTransactions } from "../_shared/dt-portfolio/parse.ts";
+import { type DtPositions, parseDtHoldingsTab, parseDtPortfolioSeries, parseDtTransactions } from "../_shared/dt-portfolio/parse.ts";
 import { rebuildHoldings } from "../_shared/dt-portfolio/holdings.ts";
 import {
   performance as dtPerformance,
@@ -63,6 +64,17 @@ Deno.serve(async (req) => {
   } catch (e) {
     console.error("dt-portfolio-read parse", (e as Error)?.message);
     return json({ error: "The portfolio sheet has an unexpected format" }, 502);
+  }
+
+  // Current positions from the Holdings tab. An empty or unreadable tab never fails the page.
+  let positions: DtPositions = { status: "unavailable", asOf: null, rows: [] };
+  if (sheets.holdingsCsv) {
+    try {
+      const tab = parseDtHoldingsTab(sheets.holdingsCsv);
+      if (tab.rows.length) positions = { status: "ok", ...tab };
+    } catch (e) {
+      console.error("dt-portfolio-read holdings tab", (e as Error)?.message);
+    }
   }
 
   // Match the chart to the sheet's date range. Do not pass basis=split_adjusted:
@@ -134,7 +146,9 @@ Deno.serve(async (req) => {
       unrealized: unrealizedPnl(holdings),
       sectors: sectorComposition(holdings),
     },
-    // Positions rebuilt from the 12/31/2025 block plus every transaction.
+    // Current positions, weights and LT/ST status from the Holdings tab.
+    positions,
+    // Positions rebuilt from the 12/31/2025 block plus every transaction (not drawn by the page).
     holdings,
     mismatches: rebuilt.mismatches,
     opening: {

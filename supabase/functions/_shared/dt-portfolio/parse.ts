@@ -3,6 +3,7 @@
  *
  * - "DT Portfolio": daily portfolio value, S&P 500 Total Return Index and cash %.
  * - "DT Transactions": holdings at 12/31/2025 (top block), then the YTD transactions.
+ * - "Holdings": Dean's current positions with their weights and LT/ST status.
  *
  * Pure functions only (no fetch, no DOM). Missing values are returned as `null`;
  * the UI shows them as `NA` until the real source (e.g. prices) is wired in.
@@ -14,6 +15,7 @@ export const NA = "N/A";
 export const DT_SHEET_ID = "14fsrfe_0YRyhVSL9axk7fhQP6kx81zqLRVXK8mS-QNA";
 export const DT_GID_PORTFOLIO = "1195214179";
 export const DT_GID_TRANSACTIONS = "1255071694";
+export const DT_GID_HOLDINGS = "454404849";
 
 /** RFC 4180-style CSV parser that handles quoted cells, "" escapes and CRLF. */
 export function parseCsv(text: string): string[][] {
@@ -242,4 +244,112 @@ export function parseDtTransactions(csv: string): DtBook {
   transactions.sort((a, b) => a.date.localeCompare(b.date)); // stable: same-day order kept
 
   return { openingDate, opening, openingCash, transactions, skipped };
+}
+
+// ---------------------------------------------------------------------------
+// Holdings tab (current positions, kept by hand)
+// ---------------------------------------------------------------------------
+
+export type DtPosition = {
+  symbol: string;
+  name: string;
+  /** Share of the whole portfolio in percent, as written in the sheet (5.1 = 5.10%). Null when not a number. */
+  weightPct: number | null;
+  sector: string;
+  subIndustry: string;
+  /** "Bullish", "Bearish", any other text as written, or null when the cell is blank. */
+  ltStatus: string | null;
+  stStatus: string | null;
+};
+
+export type DtHoldingsTab = {
+  /** ISO date from the cell to the right of "As of". Null when the cell or a readable date is missing. */
+  asOf: string | null;
+  rows: DtPosition[];
+};
+
+/** Positions sent to the page. "unavailable" when the tab is empty or could not be read. */
+export type DtPositions = DtHoldingsTab & { status: "ok" | "unavailable" };
+
+const AS_OF = /^as of\s*:?\s*(.*)$/i;
+
+/** "12/21/2026", "12/21/26" or "2026-12-21" -> "2026-12-21". Anything else -> null. */
+export function parseHoldingsDate(raw: string | undefined): string | null {
+  const s = (raw ?? "").trim();
+  let y: number, m: number, d: number;
+  let x = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/.exec(s);
+  if (x) {
+    m = Number(x[1]);
+    d = Number(x[2]);
+    y = x[3].length === 2 ? 2000 + Number(x[3]) : Number(x[3]);
+  } else {
+    x = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+    if (!x) return null;
+    y = Number(x[1]);
+    m = Number(x[2]);
+    d = Number(x[3]);
+  }
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+function parseStatus(raw: string | undefined): string | null {
+  const s = (raw ?? "").trim();
+  if (!s) return null;
+  if (/^bullish$/i.test(s)) return "Bullish";
+  if (/^bearish$/i.test(s)) return "Bearish";
+  return s;
+}
+
+const headerKey = (cell: string | undefined) => (cell ?? "").toLowerCase().replace(/[^a-z]/g, "");
+
+/**
+ * Reads the Holdings tab. The header row is the first row with a "Symbol" cell (it need not be
+ * row 1) and columns are found by name, in any order. Positions are read from the next row down
+ * to the first empty Symbol. "As of" can sit anywhere in the tab, with the date in the cell to
+ * its right. A tab with no Symbol or Weight header has no rows.
+ */
+export function parseDtHoldingsTab(csv: string): DtHoldingsTab {
+  const grid = parseCsv(csv);
+
+  let asOf: string | null = null;
+  for (const r of grid) {
+    for (let i = 0; i < r.length && asOf === null; i++) {
+      const m = AS_OF.exec(r[i]);
+      if (m) asOf = parseHoldingsDate(m[1] || r[i + 1]);
+    }
+    if (asOf !== null) break;
+  }
+
+  const headerAt = grid.findIndex((r) => r.some((c) => headerKey(c) === "symbol"));
+  if (headerAt < 0) return { asOf, rows: [] };
+  const keys = grid[headerAt].map(headerKey);
+  const col = {
+    symbol: keys.indexOf("symbol"),
+    name: keys.indexOf("name"),
+    weight: keys.indexOf("weight"),
+    sector: keys.indexOf("sector"),
+    subIndustry: keys.indexOf("subindustry"),
+    lt: keys.indexOf("ltstatus"),
+    st: keys.indexOf("ststatus"),
+  };
+  if (col.weight < 0) return { asOf, rows: [] };
+  const cell = (r: string[], i: number) => (i < 0 ? "" : (r[i] ?? "").trim());
+
+  const rows: DtPosition[] = [];
+  for (const r of grid.slice(headerAt + 1)) {
+    const symbol = cell(r, col.symbol);
+    if (!symbol) break; // first empty Symbol ends the list
+    if (AS_OF.test(symbol)) continue; // an "As of" label placed right under the list
+    rows.push({
+      symbol,
+      name: cell(r, col.name),
+      weightPct: parseNumber(cell(r, col.weight)),
+      sector: cell(r, col.sector),
+      subIndustry: cell(r, col.subIndustry),
+      ltStatus: parseStatus(cell(r, col.lt)),
+      stStatus: parseStatus(cell(r, col.st)),
+    });
+  }
+  return { asOf, rows };
 }

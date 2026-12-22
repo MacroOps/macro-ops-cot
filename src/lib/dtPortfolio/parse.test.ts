@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NA, parseCsv, parseDtPortfolioSeries, parseDtTransactions, parseNumber, parseSheetDate } from "../../../supabase/functions/_shared/dt-portfolio/parse";
+import { NA, parseCsv, parseDtHoldingsTab, parseDtPortfolioSeries, parseDtTransactions, parseHoldingsDate, parseNumber, parseSheetDate } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 
 const q = (cells: string[]) => cells.map((c) => `"${c}"`).join(",");
 
@@ -119,5 +119,105 @@ describe("parseDtTransactions", () => {
 
   it("throws if the header row is missing", () => {
     expect(() => parseDtTransactions("a,b\n1,2")).toThrow(/header row not found/);
+  });
+});
+
+describe("parseDtHoldingsTab", () => {
+  const HEAD = "Symbol,Name,Weight,Sector,Sub-Industry,LT Status,ST Status";
+  // The tab as Dean keeps it today (plain export, CRLF).
+  const TAB = [
+    HEAD,
+    "XLK,S&P 500 Technology ETF,5.10%,Information Technology,Technology,Bearish,Bearish",
+    "BUG,GLOBAL X CYBERSECURITY ETF,2.90%,Information Technology,Cybersecurity,Bullish,Bullish",
+    "SPYM,S&P 500 ETF,54.94%,S&P 500,Core,,",
+  ].join("\r\n");
+
+  it("reads one position per row with its weight in percent", () => {
+    const { rows, asOf } = parseDtHoldingsTab(TAB);
+    expect(asOf).toBeNull();
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toEqual({
+      symbol: "XLK", name: "S&P 500 Technology ETF", weightPct: 5.1, sector: "Information Technology",
+      subIndustry: "Technology", ltStatus: "Bearish", stStatus: "Bearish",
+    });
+    expect(rows[2].weightPct).toBe(54.94);
+  });
+
+  it("returns a blank LT or ST Status as null", () => {
+    const { rows } = parseDtHoldingsTab(TAB);
+    expect(rows[2]).toMatchObject({ symbol: "SPYM", ltStatus: null, stStatus: null });
+    const mixed = parseDtHoldingsTab(`${HEAD}\nXLE,Energy ETF,3%,Energy,Energy,bullish,`).rows[0];
+    expect(mixed).toMatchObject({ ltStatus: "Bullish", stStatus: null });
+  });
+
+  it("keeps a status that is neither Bullish nor Bearish as written", () => {
+    expect(parseDtHoldingsTab(`${HEAD}\nXLE,Energy ETF,3%,Energy,Energy,Neutral,BEARISH`).rows[0])
+      .toMatchObject({ ltStatus: "Neutral", stStatus: "Bearish" });
+  });
+
+  it("picks up rows Dean adds", () => {
+    const { rows } = parseDtHoldingsTab(`${TAB}\r\nXLE,Energy ETF,4.00%,Energy,Energy,Bullish,Bearish\r\nIBB,Biotech ETF,1.25%,Health Care,Biotech,,Bullish`);
+    expect(rows.map((r) => r.symbol)).toEqual(["XLK", "BUG", "SPYM", "XLE", "IBB"]);
+    expect(rows[4]).toMatchObject({ weightPct: 1.25, ltStatus: null, stStatus: "Bullish" });
+  });
+
+  it("stops at the first empty Symbol", () => {
+    const { rows } = parseDtHoldingsTab(`${TAB}\r\n,,,,,,\r\nNOTE,not a position,9%,,,,`);
+    expect(rows.map((r) => r.symbol)).toEqual(["XLK", "BUG", "SPYM"]);
+  });
+
+  it("reads the date to the right of As of, wherever the cell is", () => {
+    const right = `${HEAD},,As of,12/21/2026\nXLK,Tech,5.10%,Information Technology,Technology,Bearish,Bearish`;
+    expect(parseDtHoldingsTab(right)).toMatchObject({ asOf: "2026-12-21", rows: [{ symbol: "XLK" }] });
+
+    const above = `As of:,12/21/2026\n\n${TAB}`;
+    expect(parseDtHoldingsTab(above).asOf).toBe("2026-12-21");
+    expect(parseDtHoldingsTab(above).rows).toHaveLength(3);
+
+    const below = `${TAB}\n\nAs of,12/21/26`;
+    expect(parseDtHoldingsTab(below).asOf).toBe("2026-12-21");
+    expect(parseDtHoldingsTab(below).rows).toHaveLength(3);
+  });
+
+  it("does not read an As of cell placed right under the list as a position", () => {
+    const tab = parseDtHoldingsTab(`${TAB}\r\nAs of,2026-12-21`);
+    expect(tab.asOf).toBe("2026-12-21");
+    expect(tab.rows.map((r) => r.symbol)).toEqual(["XLK", "BUG", "SPYM"]);
+  });
+
+  it("has no date when As of is missing, has no date beside it, or the date is unreadable", () => {
+    expect(parseDtHoldingsTab(TAB).asOf).toBeNull();
+    expect(parseDtHoldingsTab(`${HEAD},,As of\nXLK,Tech,5%,,,,`).asOf).toBeNull();
+    expect(parseDtHoldingsTab(`${HEAD},,As of,last Friday\nXLK,Tech,5%,,,,`).asOf).toBeNull();
+    expect(parseDtHoldingsTab(`${HEAD},,As of,13/45/2026\nXLK,Tech,5%,,,,`).asOf).toBeNull();
+  });
+
+  it("finds columns by header name, in any order and capitalisation", () => {
+    const { rows } = parseDtHoldingsTab("WEIGHT,st status,Symbol,Sector,Name,LT STATUS\n7.5%,Bearish,XLF,Financials,Financials ETF,Bullish");
+    expect(rows).toEqual([{
+      symbol: "XLF", name: "Financials ETF", weightPct: 7.5, sector: "Financials", subIndustry: "", ltStatus: "Bullish", stStatus: "Bearish",
+    }]);
+  });
+
+  it("leaves a weight that is not a number as null", () => {
+    expect(parseDtHoldingsTab(`${HEAD}\nXLK,Tech,TBD,Information Technology,,,`).rows[0].weightPct).toBeNull();
+    expect(parseDtHoldingsTab(`${HEAD}\nXLK,Tech,,Information Technology,,,`).rows[0].weightPct).toBeNull();
+  });
+
+  it("has no rows for an empty tab, a header-only tab, or a tab without Symbol or Weight", () => {
+    expect(parseDtHoldingsTab("")).toEqual({ asOf: null, rows: [] });
+    expect(parseDtHoldingsTab(HEAD).rows).toEqual([]);
+    expect(parseDtHoldingsTab("Ticker,Name,Weight\nXLK,Tech,5%").rows).toEqual([]);
+    expect(parseDtHoldingsTab("Symbol,Name,Sector\nXLK,Tech,Information Technology").rows).toEqual([]);
+  });
+});
+
+describe("parseHoldingsDate", () => {
+  it("accepts M/D/YYYY, M/D/YY and YYYY-MM-DD", () => {
+    expect(parseHoldingsDate("12/21/2026")).toBe("2026-12-21");
+    expect(parseHoldingsDate("1/5/27")).toBe("2027-01-05");
+    expect(parseHoldingsDate("2026-12-21")).toBe("2026-12-21");
+    expect(parseHoldingsDate("Dec 21")).toBeNull();
+    expect(parseHoldingsDate(undefined)).toBeNull();
   });
 });

@@ -2,7 +2,7 @@
 // The browser never reads the sheet or the price tables directly.
 import { useQuery } from "@tanstack/react-query";
 import { outsetaEdgePostStatus } from "@/lib/outseta/edge";
-import type { DtDay, DtTransaction } from "../../supabase/functions/_shared/dt-portfolio/parse";
+import type { DtDay, DtPositions, DtTransaction } from "../../supabase/functions/_shared/dt-portfolio/parse";
 import type { DtHolding, DtMismatch } from "../../supabase/functions/_shared/dt-portfolio/holdings";
 import type { DtPerformance, DtRealized, DtUnrealized, DtSectorRow } from "../../supabase/functions/_shared/dt-portfolio/metrics";
 import type { SpxPrice } from "../../supabase/functions/_shared/dt-portfolio/spx-prices";
@@ -22,6 +22,8 @@ export type DtPortfolioData = {
   spxPrices?: SpxPrice[];
   spxPricesStatus?: "ok" | "unavailable";
   metrics?: DtMetrics;
+  /** Current positions from the Holdings tab. Absent until dt-portfolio-read is redeployed with them. */
+  positions?: DtPositions;
   holdings: DtHolding[];
   mismatches: DtMismatch[];
   opening: { date: string; cash: number | null; total: number | null };

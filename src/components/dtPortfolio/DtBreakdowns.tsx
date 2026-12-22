@@ -1,27 +1,23 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import type { DtTransaction } from "../../../supabase/functions/_shared/dt-portfolio/parse";
-import type { DtSectorRow } from "../../../supabase/functions/_shared/dt-portfolio/metrics";
-import { fmtDateShort, fmtNum, fmtPct, fmtUsd, toneClass } from "@/lib/dtPortfolio/format";
-import { sectorWeights } from "@/lib/dtPortfolio/view";
+import type { DtPositions, DtTransaction } from "../../../supabase/functions/_shared/dt-portfolio/parse";
+import { fmtDateShort, fmtPct, fmtUsd } from "@/lib/dtPortfolio/format";
+import { sectorMix } from "@/lib/dtPortfolio/view";
 
 /**
- * Sector mix as a share of the whole portfolio (priced holdings + cash), with a Cash entry from the
- * Cash card's % so the shares sum to 100. Cash shows its percent only, never a derived dollar amount.
- * With showAmounts off, only the share column is shown.
+ * Sector mix: the Holdings tab's weights added up by sector, plus a Cash line with the latest
+ * cash % from the DT Portfolio tab. Percentages only.
  */
 export function DtSectorTable({
-  rows: sectorRows,
+  positions,
   cashPct,
-  showAmounts,
 }: {
-  rows: DtSectorRow[] | undefined;
+  positions: DtPositions | undefined;
   cashPct: number | null | undefined;
-  showAmounts: boolean;
 }) {
-  const rows = sectorRows ? sectorWeights(sectorRows, cashPct) : undefined;
-  const cols = showAmounts ? "grid-cols-[minmax(0,1fr)_6.5rem_5rem]" : "grid-cols-[minmax(0,1fr)_5rem]";
+  const rows = positions?.status === "ok" ? sectorMix(positions.rows) : [];
+  const cols = "grid-cols-[minmax(0,1fr)_5rem]";
   return (
     <div className="hud-panel overflow-hidden">
       <div className="px-3 py-2 border-b border-border flex items-center justify-between gap-2">
@@ -30,23 +26,18 @@ export function DtSectorTable({
           Share of portfolio
         </span>
       </div>
-      {!rows?.length ? (
-        <div className="px-3 py-3 text-xs text-muted-foreground">N/A until at least one holding has a price.</div>
+      {!rows.length ? (
+        <div className="px-3 py-3 text-xs text-muted-foreground">Holdings not available</div>
       ) : (
         <ul className="divide-y divide-border/60">
           {rows.map((r) => (
-            <li
-              key={r.sector}
-              className={`grid gap-3 items-center px-3 py-1.5 text-xs ${cols}`}
-            >
+            <li key={r.sector} className={`grid gap-3 items-center px-3 py-1.5 text-xs ${cols}`} data-testid="dt-sector-row">
               <span className="truncate text-surface-foreground">{r.sector}</span>
-              {showAmounts && <span className="tabular-nums text-right">{fmtUsd(r.usd)}</span>}
               <span className="tabular-nums text-right text-muted-foreground">{fmtPct(r.pct)}</span>
             </li>
           ))}
           <li className={`grid gap-3 items-center px-3 py-2 bg-muted/30 text-xs text-muted-foreground ${cols}`} data-testid="dt-sector-cash">
             <span className="truncate font-medium">Cash</span>
-            {showAmounts && <span className="tabular-nums text-right">—</span>}
             <span className="tabular-nums text-right text-muted-foreground">{fmtPct(cashPct)}</span>
           </li>
         </ul>
@@ -55,22 +46,19 @@ export function DtSectorTable({
   );
 }
 
-const TXN_COLS = "grid grid-cols-[6rem_minmax(0,1.2fr)_5rem_minmax(0,1fr)_6rem_6rem_6.5rem] gap-x-3 items-center px-3";
-// Percent-only layout: no share counts or dollar amounts. Realized shows the sheet's per-sale %.
-const TXN_COLS_PCT = "grid grid-cols-[6rem_minmax(0,1.2fr)_5rem_6rem_6.5rem] gap-x-3 items-center px-3";
+// Transactions: no share counts or dollar amounts. The last column is the trade's share of the account.
+const TXN_COLS = "grid grid-cols-[6rem_minmax(0,1.2fr)_5rem_6rem_6.5rem] gap-x-3 items-center px-3";
 
 export function DtTransactionsPanel({
   transactions,
   asOf,
-  showAmounts,
 }: {
   transactions: DtTransaction[];
   asOf: string | null;
-  showAmounts: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const rows = [...transactions].reverse(); // newest first
-  const cols = showAmounts ? TXN_COLS : TXN_COLS_PCT;
+  const cols = TXN_COLS;
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="hud-panel overflow-hidden">
@@ -85,30 +73,22 @@ export function DtTransactionsPanel({
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="overflow-x-auto pb-1">
-          <div className={showAmounts ? "min-w-[48rem]" : "min-w-[32rem]"}>
+          <div className="min-w-[32rem]">
             <div className={`${cols} py-1.5 border-y border-border text-[9px] uppercase tracking-wider text-muted-foreground`}>
               <div>Date</div>
               <div>Action</div>
               <div>Symbol</div>
-              {showAmounts && <div className="text-right">Shares</div>}
               <div className="text-right">Price</div>
-              {showAmounts && <div className="text-right">Amount</div>}
-              <div className="text-right">{showAmounts ? "Realized" : "% of Acct"}</div>
+              <div className="text-right">% of Acct</div>
             </div>
             {rows.map((t, i) => (
               <div key={`${t.date}-${t.symbol}-${i}`} className={`${cols} py-1.5 border-b border-border/60 text-xs`}>
                 <div className="tabular-nums">{fmtDateShort(t.date)}</div>
                 <div className="text-muted-foreground truncate">{t.action}</div>
                 <div className="font-semibold text-surface-foreground">{t.symbol}</div>
-                {showAmounts && <div className="tabular-nums text-right">{fmtNum(t.qty, 4)}</div>}
                 <div className="tabular-nums text-right">{fmtUsd(t.price)}</div>
-                {showAmounts && <div className="tabular-nums text-right">{fmtUsd(t.amount)}</div>}
-                {showAmounts ? (
-                  <div className={`tabular-nums text-right ${toneClass(t.realizedUsd)}`}>{fmtUsd(t.realizedUsd)}</div>
-                ) : (
-                  // Trade size, not a return: neutral color, no sign.
-                  <div className="tabular-nums text-right text-surface-foreground">{fmtPct(t.pctOfAcct ?? null)}</div>
-                )}
+                {/* Trade size, not a return: neutral color, no sign. */}
+                <div className="tabular-nums text-right text-surface-foreground">{fmtPct(t.pctOfAcct ?? null)}</div>
               </div>
             ))}
           </div>

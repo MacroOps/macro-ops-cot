@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { AppShell } from "@/components/hud/AppShell";
 import { HudLoader } from "@/components/hud/HudLoader";
 import { PageHeader } from "@/components/hud/PageHeader";
@@ -7,9 +7,9 @@ import { DtHoldingsTable } from "@/components/dtPortfolio/DtHoldingsTable";
 import { DtSectorTable, DtTransactionsPanel } from "@/components/dtPortfolio/DtBreakdowns";
 import { useDtPortfolio, type DtPortfolioData } from "@/hooks/useDtPortfolio";
 import { OutsetaEdgeError } from "@/lib/outseta/edge";
-import { fmtDateShort, fmtPct, fmtUsd, toneClass } from "@/lib/dtPortfolio/format";
+import { fmtDateShort, fmtPct, toneClass } from "@/lib/dtPortfolio/format";
 import { realizedReturnPct } from "@/lib/dtPortfolio/view";
-import { Eye, EyeOff, RefreshCw, Loader2 } from "lucide-react";
+import { RefreshCw, Loader2 } from "lucide-react";
 
 function accessMessage(e: unknown): string {
   const status = e instanceof OutsetaEdgeError ? e.status : 0;
@@ -35,39 +35,28 @@ function Notice({ tone, children }: { tone: "info" | "warn"; children: ReactNode
 
 /** Warnings only (in boxes). The as-of dates are shown under the page title. */
 function Notices({ data }: { data: DtPortfolioData }) {
-  const missing = data.missingPrices ?? [];
   const spxUnavailable = data.spxPricesStatus === "unavailable";
-  if (data.pricesStatus !== "unavailable" && missing.length === 0 && !spxUnavailable) return null;
+  if (data.pricesStatus !== "unavailable" && !spxUnavailable) return null;
   return (
     <div className="px-4 pt-4 space-y-2">
       {data.pricesStatus === "unavailable" && (
-        <Notice tone="warn">Saved prices could not be loaded. Values show N/A.</Notice>
+        <Notice tone="warn">Saved prices could not be loaded. Unrealized return shows N/A.</Notice>
       )}
       {spxUnavailable && (
         <Notice tone="warn">S&amp;P 500 prices could not be loaded. S&amp;P 500 performance and price are unavailable.</Notice>
-      )}
-      {missing.length > 0 && (
-        <Notice tone="warn">
-          No price for {missing.join(", ")}. Their value and gain are left out of the totals.
-        </Notice>
       )}
     </div>
   );
 }
 
-/**
- * Summary cards. With amounts hidden, the portfolio value card is dropped, cash is shown as a
- * percent only, and realized and unrealized gains are shown as percents.
- */
-function StatGrid({ data, showAmounts }: { data: DtPortfolioData; showAmounts: boolean }) {
+/** Summary cards. Percentages and relative values only: the page shows no dollar amounts. */
+function StatGrid({ data }: { data: DtPortfolioData }) {
   const m = data.metrics;
   const p = m?.performance;
   const hasCost = (m?.unrealized.costUsd ?? 0) > 0;
+  const realizedPct = realizedReturnPct(data.transactions);
   return (
     <div className="px-4 py-4 grid grid-cols-2 md:grid-cols-4 gap-2">
-      {showAmounts && (
-        <Stat label="Portfolio value" value={fmtUsd(p?.value)} sub={`as of ${fmtDateShort(p?.asOf)}`} />
-      )}
       <Stat
         label="Return since 12/31/2025"
         value={fmtPct(p?.returnPct, { sign: true })}
@@ -87,47 +76,25 @@ function StatGrid({ data, showAmounts }: { data: DtPortfolioData; showAmounts: b
         tone={toneClass(p?.maxDrawdownPct)}
       />
       <Stat label="Current drawdown" value={fmtPct(p?.currentDrawdownPct)} sub="from the highest value" tone={toneClass(p?.currentDrawdownPct)} />
+      <Stat label="Cash" value={fmtPct(p?.cashPct)} sub={p?.cashDate ? `as of ${fmtDateShort(p.cashDate)}` : undefined} />
       <Stat
-        label="Cash"
-        value={fmtPct(p?.cashPct)}
-        sub={p?.cashDate ? `as of ${fmtDateShort(p.cashDate)}${showAmounts ? ` · ${fmtUsd(p.cashUsd)}` : ""}` : undefined}
+        label="Realized return"
+        value={m ? fmtPct(realizedPct, { sign: true }) : "N/A"}
+        sub={m ? `${m.realized.sales} sales · on cost sold` : undefined}
+        tone={m ? toneClass(realizedPct) : undefined}
       />
-      {showAmounts ? (
-        <Stat
-          label="Realized gain"
-          value={m ? fmtUsd(m.realized.usd) : "N/A"}
-          sub={m ? `${m.realized.sales} sales` : undefined}
-          tone={toneClass(m?.realized.usd)}
-        />
-      ) : (
-        <Stat
-          label="Realized return"
-          value={m ? fmtPct(realizedReturnPct(data.transactions), { sign: true }) : "N/A"}
-          sub={m ? `${m.realized.sales} sales · on cost sold` : undefined}
-          tone={m ? toneClass(realizedReturnPct(data.transactions)) : undefined}
-        />
-      )}
-      {showAmounts ? (
-        <Stat
-          label="Unrealized gain"
-          value={m && hasCost ? fmtUsd(m.unrealized.gainUsd) : "N/A"}
-          sub={m && hasCost ? `${fmtPct(m.unrealized.gainPct, { sign: true })} on priced cost` : "needs prices"}
-          tone={m && hasCost ? toneClass(m.unrealized.gainUsd) : undefined}
-        />
-      ) : (
-        <Stat
-          label="Unrealized return"
-          value={m && hasCost ? fmtPct(m.unrealized.gainPct, { sign: true }) : "N/A"}
-          sub={m && hasCost ? "on priced cost" : "needs prices"}
-          tone={m && hasCost ? toneClass(m.unrealized.gainPct) : undefined}
-        />
-      )}
+      <Stat
+        label="Unrealized return"
+        value={m && hasCost ? fmtPct(m.unrealized.gainPct, { sign: true }) : "N/A"}
+        sub={m && hasCost ? "on priced cost" : "needs prices"}
+        tone={m && hasCost ? toneClass(m.unrealized.gainPct) : undefined}
+      />
     </div>
   );
 }
 
-/** Data notes. With amounts hidden, share counts are not printed (the sheet's count is still used). */
-function DataNotes({ data, showAmounts }: { data: DtPortfolioData; showAmounts: boolean }) {
+/** Data notes. Share counts are not printed (the sheet's count is still used). */
+function DataNotes({ data }: { data: DtPortfolioData }) {
   if (!data.mismatches.length) return null;
   return (
     <div className="hud-panel overflow-hidden">
@@ -138,13 +105,9 @@ function DataNotes({ data, showAmounts }: { data: DtPortfolioData; showAmounts: 
         {data.mismatches.map((x, i) => (
           <li key={`${x.date}-${x.symbol}-${i}`} className="px-3 py-2 text-xs text-muted-foreground">
             {fmtDateShort(x.date)} · {x.symbol} · {x.action}:{" "}
-            {showAmounts
-              ? x.kind === "split"
-                ? `share count changed from ${x.expectedQty} to ${x.sheetQty} (split). The sheet's count is used.`
-                : `running count differs from the transactions (${x.expectedQty} vs ${x.sheetQty}). The sheet's count is used.`
-              : x.kind === "split"
-                ? "share count changed (split). The sheet's count is used."
-                : "running count differs from the transactions. The sheet's count is used."}
+            {x.kind === "split"
+              ? "share count changed (split). The sheet's count is used."
+              : "running count differs from the transactions. The sheet's count is used."}
           </li>
         ))}
       </ul>
@@ -152,17 +115,18 @@ function DataNotes({ data, showAmounts }: { data: DtPortfolioData; showAmounts: 
   );
 }
 
-function PortfolioBody({ data, showAmounts }: { data: DtPortfolioData; showAmounts: boolean }) {
+function PortfolioBody({ data }: { data: DtPortfolioData }) {
+  const cashPct = data.metrics?.performance.cashPct;
   return (
     <>
       <Notices data={data} />
-      <StatGrid data={data} showAmounts={showAmounts} />
+      <StatGrid data={data} />
       <div className="px-4 pb-4 space-y-4">
         <DtPortfolioPanes series={data.series} prices={data.spxPrices ?? []} />
-        <DtSectorTable rows={data.metrics?.sectors.rows} cashPct={data.metrics?.performance.cashPct} showAmounts={showAmounts} />
-        <DtHoldingsTable holdings={data.holdings} cashPct={data.metrics?.performance.cashPct} showAmounts={showAmounts} />
-        <DtTransactionsPanel transactions={data.transactions} asOf={data.transactionsAsOf} showAmounts={showAmounts} />
-        <DataNotes data={data} showAmounts={showAmounts} />
+        <DtSectorTable positions={data.positions} cashPct={cashPct} />
+        <DtHoldingsTable positions={data.positions} cashPct={cashPct} />
+        <DtTransactionsPanel transactions={data.transactions} asOf={data.transactionsAsOf} />
+        <DataNotes data={data} />
       </div>
     </>
   );
@@ -170,8 +134,6 @@ function PortfolioBody({ data, showAmounts }: { data: DtPortfolioData; showAmoun
 
 export default function TpDeanPortfolio() {
   const { data, isLoading, isFetching, error, refetch } = useDtPortfolio();
-  // Dollar amounts are hidden by default. This only affects what is drawn; the data still comes from the server.
-  const [showAmounts, setShowAmounts] = useState(false);
 
   return (
     <AppShell title="Dual Trend Portfolio">
@@ -179,21 +141,9 @@ export default function TpDeanPortfolio() {
         eyebrow="Turning Point"
         title="Dual Trend Portfolio"
         description={
-          data
-            ? `Positions reflect transactions through ${fmtDateShort(data.transactionsAsOf)}. Value and S&P 500 TR are through ${fmtDateShort(data.seriesAsOf)}.`
-            : undefined
+          data ? `Value and S&P 500 TR are through ${fmtDateShort(data.seriesAsOf)}.` : undefined
         }
         actions={
-          <>
-            <button
-              type="button"
-              onClick={() => setShowAmounts((v) => !v)}
-              aria-pressed={showAmounts}
-              className="text-[10px] uppercase tracking-wider px-2 py-1 border border-border rounded-sm hover:bg-muted flex items-center gap-1.5"
-            >
-              {showAmounts ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-              {showAmounts ? "Hide amounts" : "Show amounts"}
-            </button>
             <button
               type="button"
               onClick={() => refetch()}
@@ -203,7 +153,6 @@ export default function TpDeanPortfolio() {
               {isFetching ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
               Refresh
             </button>
-          </>
         }
       />
 
@@ -213,7 +162,7 @@ export default function TpDeanPortfolio() {
           {accessMessage(error)}
         </div>
       )}
-      {data && <PortfolioBody data={data} showAmounts={showAmounts} />}
+      {data && <PortfolioBody data={data} />}
     </AppShell>
   );
 }

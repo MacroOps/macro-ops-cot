@@ -1,6 +1,5 @@
 // View helpers for DT Portfolio: rebasing the chart series and ordering the positions table.
-import type { DtDay, DtTransaction } from "../../../supabase/functions/_shared/dt-portfolio/parse";
-import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
+import type { DtDay, DtPosition, DtTransaction } from "../../../supabase/functions/_shared/dt-portfolio/parse";
 import type { SpxPrice } from "../../../supabase/functions/_shared/dt-portfolio/spx-prices";
 import { fmtDateShort } from "./format";
 
@@ -92,35 +91,31 @@ export function panePoints(series: DtDay[], prices: SpxPrice[]): PanePoint[] {
   return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
-/**
- * Total portfolio value (priced holdings + cash) implied by the priced holdings' value and the
- * Cash card's cash %: priced / (1 - cash / 100). The cash % is taken as given so positions,
- * sectors and cash add up to 100%. Null when either input is missing or unusable.
- */
-export function portfolioTotal(pricedUsd: number | null | undefined, cashPct: number | null | undefined): number | null {
-  if (cashPct == null || !Number.isFinite(cashPct) || cashPct < 0 || cashPct >= 100) return null;
-  if (pricedUsd == null || !Number.isFinite(pricedUsd) || pricedUsd <= 0) return null;
-  return pricedUsd / (1 - cashPct / 100);
+/** Positions by weight (largest first); rows without a weight go last. Ties keep the sheet's order. */
+export function sortPositions(rows: DtPosition[]): DtPosition[] {
+  return [...rows].sort((x, y) => {
+    if ((x.weightPct === null) !== (y.weightPct === null)) return x.weightPct === null ? 1 : -1;
+    return (y.weightPct ?? 0) - (x.weightPct ?? 0);
+  });
 }
 
+export const UNCLASSIFIED_SECTOR = "Unclassified";
+
+export type SectorMixRow = { sector: string; pct: number };
+
 /**
- * Each priced holding's share of the total portfolio (priced holdings + cash), in percent.
- * Together with cashPct the weights sum to 100. Unpriced holdings are not in the map; the map is
- * empty when the cash % or priced value is unavailable.
+ * Sector mix: the Holdings tab's weights added up by sector, largest first. Weights are used as
+ * written (already shares of the whole portfolio, cash included) and are never rescaled. A blank
+ * sector is "Unclassified"; a position without a weight is left out.
  */
-export function holdingWeights(holdings: DtHolding[], cashPct: number | null | undefined): Map<string, number> {
-  const priced = holdings.filter((h): h is DtHolding & { marketValue: number } => h.marketValue !== null);
-  const total = portfolioTotal(priced.reduce((s, h) => s + h.marketValue, 0), cashPct);
-  if (total === null) return new Map();
-  return new Map(priced.map((h) => [h.symbol, (h.marketValue / total) * 100]));
-}
-
-export type SectorWeightRow = { sector: string; usd: number; pct: number | null };
-
-/** Sector rows re-weighted to the total portfolio (priced holdings + cash). pct is null when cash is unavailable. */
-export function sectorWeights(rows: Array<{ sector: string; usd: number }>, cashPct: number | null | undefined): SectorWeightRow[] {
-  const total = portfolioTotal(rows.reduce((s, r) => s + r.usd, 0), cashPct);
-  return rows.map((r) => ({ sector: r.sector, usd: r.usd, pct: total === null ? null : (r.usd / total) * 100 }));
+export function sectorMix(rows: DtPosition[]): SectorMixRow[] {
+  const bySector = new Map<string, number>();
+  for (const r of rows) {
+    if (r.weightPct === null) continue;
+    const sector = r.sector || UNCLASSIFIED_SECTOR;
+    bySector.set(sector, (bySector.get(sector) ?? 0) + r.weightPct);
+  }
+  return [...bySector].map(([sector, pct]) => ({ sector, pct })).sort((x, y) => y.pct - x.pct);
 }
 
 /**
@@ -137,13 +132,4 @@ export function realizedReturnPct(transactions: DtTransaction[]): number | null 
     cost += t.amount - t.realizedUsd;
   }
   return cost > 0 ? (gain / cost) * 100 : null;
-}
-
-/** Priced holdings by value (largest first), then unpriced ones by cost. */
-export function sortHoldings(holdings: DtHolding[]): DtHolding[] {
-  return [...holdings].sort((a, b) => {
-    if ((a.marketValue === null) !== (b.marketValue === null)) return a.marketValue === null ? 1 : -1;
-    if (a.marketValue !== null && b.marketValue !== null) return b.marketValue - a.marketValue;
-    return (b.costBasis ?? 0) - (a.costBasis ?? 0);
-  });
 }

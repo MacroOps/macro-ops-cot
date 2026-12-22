@@ -1,103 +1,75 @@
 import { useMemo } from "react";
-import type { DtHolding } from "../../../supabase/functions/_shared/dt-portfolio/holdings";
-import { fmtDateShort, fmtNum, fmtPct, fmtUsd, toneClass } from "@/lib/dtPortfolio/format";
-import { holdingWeights, sortHoldings } from "@/lib/dtPortfolio/view";
+import type { DtPositions } from "../../../supabase/functions/_shared/dt-portfolio/parse";
+import { SignalBadge } from "@/components/hud/SignalBadge";
+import { fmtDateShort, fmtPct } from "@/lib/dtPortfolio/format";
+import { sortPositions } from "@/lib/dtPortfolio/view";
 
-const COLS =
-  "grid grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_5.5rem_6rem_6.5rem_7rem_7.5rem_6.5rem_6.5rem] gap-x-3 items-center px-3";
-// Percent-only layout (dollar amounts hidden): weight and gain %, no shares, prices or dollars.
-const COLS_PCT = "grid grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_6.5rem_6.5rem] gap-x-3 items-center px-3";
+const COLS = "grid grid-cols-[4.5rem_minmax(0,1.5fr)_minmax(0,1fr)_5.5rem_6rem_6rem] gap-x-3 items-center px-3";
+const DASH = "—";
+
+function Status({ value }: { value: string | null }) {
+  if (!value) return <>{DASH}</>;
+  const upper = value.toUpperCase();
+  return <SignalBadge value={upper === "BULLISH" || upper === "BEARISH" ? upper : value} />;
+}
 
 /**
- * Positions. With showAmounts off, shares, prices, values and dollar gains are hidden. Weight is the
- * share of the total portfolio (priced holdings + cash); a Cash row shows the Cash card's % so the
- * weights sum to 100. The Cash row never shows a dollar amount. Gain % is on cost. Price and gain % together would reveal
- * the average cost, so the price is hidden too.
+ * Positions from Dean's Holdings tab: weights and LT/ST status exactly as written there, largest
+ * weight first. The Cash row comes last, with the latest cash % from the DT Portfolio tab. When
+ * the tab is empty or unreadable the panel says so instead of listing positions.
  */
 export function DtHoldingsTable({
-  holdings,
+  positions,
   cashPct,
-  showAmounts,
 }: {
-  holdings: DtHolding[];
+  positions: DtPositions | undefined;
   cashPct: number | null | undefined;
-  showAmounts: boolean;
 }) {
-  const rows = useMemo(() => sortHoldings(holdings), [holdings]);
-  const weights = useMemo(() => holdingWeights(holdings, cashPct), [holdings, cashPct]);
-  const cols = showAmounts ? COLS : COLS_PCT;
+  const rows = useMemo(() => sortPositions(positions?.rows ?? []), [positions]);
+  const available = positions?.status === "ok" && rows.length > 0;
 
   return (
     <div className="hud-panel overflow-hidden">
-      <div className="px-3 py-2 border-b border-border">
+      <div className="px-3 py-2 border-b border-border flex items-center justify-between gap-2">
         <span className="hud-label">Positions</span>
+        {available && positions?.asOf && (
+          <span className="text-[10px] text-muted-foreground">As of {fmtDateShort(positions.asOf)}</span>
+        )}
       </div>
-      <div className="overflow-x-auto pb-1">
-        <div className={showAmounts ? "min-w-[67rem]" : "min-w-[34rem]"}>
-          <div className={`${cols} py-1.5 border-b border-border text-[9px] uppercase tracking-wider text-muted-foreground`}>
-            <div>Symbol</div>
-            <div>Name</div>
-            <div>Sector</div>
-            {showAmounts && <div className="text-right">Shares</div>}
-            {showAmounts && <div className="text-right">Avg cost</div>}
-            {showAmounts && <div className="text-right">Price</div>}
-            {showAmounts && <div className="text-right">Value</div>}
-            {showAmounts && <div className="text-right">Cost basis</div>}
-            <div className="text-right">Weight</div>
-            {showAmounts && <div className="text-right">Gain</div>}
-            {!showAmounts && <div className="text-right">Gain %</div>}
-          </div>
-          {rows.map((h) => {
-            const gain = h.marketValue !== null && h.costBasis !== null ? h.marketValue - h.costBasis : null;
-            const gainPct = gain !== null && h.costBasis ? (gain / h.costBasis) * 100 : null;
-            return (
-              <div key={h.symbol} className={`${cols} py-1.5 border-b border-border/60 text-xs`}>
-                <div className="font-semibold text-surface-foreground">{h.symbol}</div>
-                <div className="text-muted-foreground truncate" title={h.description}>{h.description || "N/A"}</div>
-                <div className="text-muted-foreground truncate" title={h.sector || h.category}>{h.sector || h.category || "N/A"}</div>
-                {showAmounts && <div className="tabular-nums text-right">{fmtNum(h.qty, 2)}</div>}
-                {showAmounts && <div className="tabular-nums text-right">{fmtUsd(h.avgCost)}</div>}
-                {showAmounts && (
-                  <div className="tabular-nums text-right">
-                    {fmtUsd(h.marketPrice)}
-                    {h.priceDate && (
-                      <div className="text-[9px] text-muted-foreground">
-                        {fmtDateShort(h.priceDate)}{h.priceSource === "yahoo" ? " · Yahoo" : ""}
-                      </div>
-                    )}
-                  </div>
-                )}
-                {showAmounts && <div className="tabular-nums text-right">{fmtUsd(h.marketValue)}</div>}
-                {showAmounts && (
-                  <div className="tabular-nums text-right">{fmtUsd(h.costBasis)}</div>
-                )}
-                <div className="tabular-nums text-right">{fmtPct(weights.get(h.symbol) ?? null)}</div>
-                {showAmounts ? (
-                  <div className={`tabular-nums text-right ${toneClass(gain)}`}>
-                    {gain === null ? "N/A" : fmtUsd(gain)}
-                    {gainPct !== null && <div className="text-[9px]">{fmtPct(gainPct, { sign: true })}</div>}
-                  </div>
-                ) : (
-                  <div className={`tabular-nums text-right ${toneClass(gainPct)}`}>{fmtPct(gainPct, { sign: true })}</div>
-                )}
+      {!available ? (
+        <div className="px-3 py-3 text-xs text-muted-foreground">Holdings not available</div>
+      ) : (
+        <div className="overflow-x-auto pb-1">
+          <div className="min-w-[40rem]">
+            <div className={`${COLS} py-1.5 border-b border-border text-[9px] uppercase tracking-wider text-muted-foreground`}>
+              <div>Symbol</div>
+              <div>Name</div>
+              <div>Sector</div>
+              <div className="text-center">Weight</div>
+              <div className="text-center">LT Status</div>
+              <div className="text-center">ST Status</div>
+            </div>
+            {rows.map((p, i) => (
+              <div key={`${p.symbol}-${i}`} className={`${COLS} py-1.5 border-b border-border/60 text-xs`} data-testid="dt-position-row">
+                <div className="font-semibold text-surface-foreground">{p.symbol}</div>
+                <div className="text-muted-foreground truncate" title={p.name}>{p.name || DASH}</div>
+                <div className="text-muted-foreground truncate" title={p.sector}>{p.sector || DASH}</div>
+                <div className="tabular-nums text-center">{p.weightPct === null ? DASH : fmtPct(p.weightPct)}</div>
+                <div className="text-center"><Status value={p.ltStatus} /></div>
+                <div className="text-center"><Status value={p.stStatus} /></div>
               </div>
-            );
-          })}
-          <div className={`${cols} py-2 border-t border-border bg-muted/30 text-xs text-muted-foreground`} data-testid="dt-cash-row">
-            <div className="font-medium">Cash</div>
-            <div>—</div>
-            <div>—</div>
-            {showAmounts && <div className="tabular-nums text-right">—</div>}
-            {showAmounts && <div className="tabular-nums text-right">—</div>}
-            {showAmounts && <div className="tabular-nums text-right">—</div>}
-            {/* Percent only: no derived dollar amount for cash. */}
-            {showAmounts && <div className="tabular-nums text-right">—</div>}
-            {showAmounts && <div className="tabular-nums text-right">—</div>}
-            <div className="tabular-nums text-right">{fmtPct(cashPct)}</div>
-            <div className="tabular-nums text-right">—</div>
+            ))}
+            <div className={`${COLS} py-2 border-t border-border bg-muted/30 text-xs text-muted-foreground`} data-testid="dt-cash-row">
+              <div className="font-medium">Cash</div>
+              <div>{DASH}</div>
+              <div>{DASH}</div>
+              <div className="tabular-nums text-center">{fmtPct(cashPct)}</div>
+              <div className="text-center">{DASH}</div>
+              <div className="text-center">{DASH}</div>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
