@@ -123,14 +123,14 @@ const XMENU = `<span class="xmenu"><button class="xjpg" type="button" aria-haspo
   async function loadFromSheet(progress) {
     progress(0.15, 'Downloading TCTM Signals…');
     const stamp = Date.now();
-    const named = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(C.sheetName)}&headers=0&t=${stamp}`;
+    const named = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(C.sheetName)}&headers=1&t=${stamp}`;
     let text = await tryCsv(named);
     if (!text) {
       progress(0.4, 'Finding the TCTM Signals tab…');
       const gid = await discoverGid();
       if (gid != null) {
         const urls = [
-          `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${gid}&headers=0&t=${stamp}`,
+          `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${gid}&headers=1&t=${stamp}`,
           `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${gid}&t=${stamp}`
         ];
         for (const url of urls) {
