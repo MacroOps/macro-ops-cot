@@ -158,6 +158,7 @@ Deno.serve(async (req) => {
     },
     transactions: book.transactions,
     transactionsAsOf: book.transactions.at(-1)?.date ?? null,
+    transactionsSkipped: book.skipped,
     priceAsOf: priceAsOf(holdings),
     // Held symbols with no price from any source (their values are N/A and excluded from totals).
     missingPrices: missingPriceSymbols(holdings),

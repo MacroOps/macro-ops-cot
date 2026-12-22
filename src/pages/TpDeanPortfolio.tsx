@@ -125,7 +125,7 @@ function PortfolioBody({ data }: { data: DtPortfolioData }) {
         <DtPortfolioPanes series={data.series} prices={data.spxPrices ?? []} />
         <DtSectorTable positions={data.positions} cashPct={cashPct} />
         <DtHoldingsTable positions={data.positions} cashPct={cashPct} />
-        <DtTransactionsPanel transactions={data.transactions} asOf={data.transactionsAsOf} />
+        <DtTransactionsPanel transactions={data.transactions} asOf={data.transactionsAsOf} skipped={data.transactionsSkipped} />
         <DataNotes data={data} />
       </div>
     </>

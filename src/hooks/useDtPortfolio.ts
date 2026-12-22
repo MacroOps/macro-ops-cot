@@ -29,6 +29,8 @@ export type DtPortfolioData = {
   opening: { date: string; cash: number | null; total: number | null };
   transactions: DtTransaction[];
   transactionsAsOf: string | null;
+  /** Transaction rows with unreadable dates; absent in older responses. */
+  transactionsSkipped?: number;
   priceAsOf: string | null;
   /** Held symbols with no price from any source (added after the first deploy). */
   missingPrices?: string[];

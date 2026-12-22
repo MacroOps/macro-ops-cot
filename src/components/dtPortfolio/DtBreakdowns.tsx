@@ -52,9 +52,11 @@ const TXN_COLS = "grid grid-cols-[6rem_minmax(0,1.2fr)_5rem_6rem_6.5rem] gap-x-3
 export function DtTransactionsPanel({
   transactions,
   asOf,
+  skipped = 0,
 }: {
   transactions: DtTransaction[];
   asOf: string | null;
+  skipped?: number;
 }) {
   const [open, setOpen] = useState(false);
   const rows = [...transactions].reverse(); // newest first
@@ -71,6 +73,11 @@ export function DtTransactionsPanel({
           {transactions.length} · through {fmtDateShort(asOf)}
         </span>
       </CollapsibleTrigger>
+      {skipped > 0 && (
+        <div className="px-3 pb-2 text-[10px] text-muted-foreground" role="status">
+          {skipped} rows could not be read
+        </div>
+      )}
       <CollapsibleContent>
         <div className="overflow-x-auto pb-1">
           <div className="min-w-[32rem]">

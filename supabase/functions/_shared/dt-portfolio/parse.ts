@@ -60,11 +60,17 @@ export function parseNumber(raw: string | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** "12/31/2025" or "4/1/2026" -> "2025-12-31" / "2026-04-01". Anything else -> null. */
+/** M/D/YYYY or M/D/YY -> ISO; two-digit years mean 2000–2099. Invalid dates -> null. */
 export function parseSheetDate(raw: string | undefined): string | null {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((raw ?? "").trim());
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})$/.exec((raw ?? "").trim());
   if (!m) return null;
-  return `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+  const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  const month = Number(m[1]);
+  const day = Number(m[2]);
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${String(year).padStart(4, "0")}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
 }
 
 // ---------------------------------------------------------------------------

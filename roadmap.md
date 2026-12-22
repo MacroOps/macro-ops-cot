@@ -1,3 +1,8 @@
+## December transaction dates (Dec 22)
+- [x] Accept two- and four-digit years in both tabs and show unreadable-date count in Transactions
+- [x] Test mixed dates, expected blank fields and the count note; all 251 tests, design check and app check pass
+- [x] Verify live tab shows 225 trades through 12/22/26 (zero unreadable); browser check uses parsed live data; reader deployed, app not published
+
 
 ## Shared Dual Trend table (Nov 16)
 - [x] Audit index signal coverage and custom-list counts for the uploaded brief

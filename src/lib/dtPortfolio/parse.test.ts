@@ -59,6 +59,20 @@ describe("parseSheetDate", () => {
     expect(parseSheetDate("4/1/2026")).toBe("2026-04-01");
   });
 
+  it("reads two-digit years as 2000–2099", () => {
+    expect(parseSheetDate("12/3/26")).toBe("2026-12-03");
+    expect(parseSheetDate(" 12/22/26 ")).toBe("2026-12-22");
+    expect(parseSheetDate("1/1/00")).toBe("2000-01-01");
+    expect(parseSheetDate("12/31/99")).toBe("2099-12-31");
+  });
+
+  it("rejects unreadable and impossible dates", () => {
+    expect(parseSheetDate("12/3/6")).toBeNull();
+    expect(parseSheetDate("13/3/26")).toBeNull();
+    expect(parseSheetDate("2/29/26")).toBeNull();
+    expect(parseSheetDate("2/29/2028")).toBe("2028-02-29");
+  });
+
   it("returns null for anything else", () => {
     expect(parseSheetDate("Date")).toBeNull();
     expect(parseSheetDate("")).toBeNull();
@@ -66,6 +80,11 @@ describe("parseSheetDate", () => {
 });
 
 describe("parseDtPortfolioSeries", () => {
+  it("keeps daily values with mixed two- and four-digit years", () => {
+    const days = parseDtPortfolioSeries("Date,Value,TR,Cash\n11/30/2026,100,200,20\n12/3/26,101,201,21\n12/22/26,102,202,22");
+    expect(days.map((d) => d.date)).toEqual(["2026-11-30", "2026-12-03", "2026-12-22"]);
+    expect(days[2]).toEqual({ date: "2026-12-22", value: 102, spxTr: 202, cashPct: 22 });
+  });
   it("reads value, S&P TR and cash %, and keeps missing cash as null", () => {
     const csv = [
       q(["Date", "DT Portfolio Value", "S&P 500 Total Return Index", "Portfolio Cash"]),
@@ -119,6 +138,34 @@ describe("parseDtTransactions", () => {
 
   it("throws if the header row is missing", () => {
     expect(() => parseDtTransactions("a,b\n1,2")).toThrow(/header row not found/);
+  });
+
+  it("keeps mixed date formats, including trades after a blank row", () => {
+    const book = parseDtTransactions([
+      q(TX_HEADER),
+      q(["11/30/2026", "Purchase", "SPYM"]),
+      "",
+      q(["12/3/26", "Purchase", "WCBR"]),
+      q(["12/22/26", "Sale", "XLK"]),
+    ].join("\n"));
+    expect(book.transactions.map((t) => [t.date, t.symbol])).toEqual([
+      ["2026-11-30", "SPYM"], ["2026-12-03", "WCBR"], ["2026-12-22", "XLK"],
+    ]);
+    expect(book.skipped).toBe(0);
+  });
+
+  it("counts only trades with unreadable dates, not expected blank fields or non-trade rows", () => {
+    const book = parseDtTransactions([
+      q(TX_HEADER),
+      q(["12/22/26", "Sale", "XLK", "", "", "", "-104", "", "164.24", "17080.09"]),
+      q(["TBD", "Purchase", "BUG"]),
+      q(["", "Sale", "SPYM"]),
+      q(["Subtotal", "", ""]),
+      q(TX_HEADER),
+    ].join("\n"));
+    expect(book.skipped).toBe(2);
+    expect(book.transactions).toHaveLength(1);
+    expect(book.transactions[0]).toMatchObject({ category: "", qtyHeld: null, realizedUsd: null, realizedPct: null });
   });
 });
 
