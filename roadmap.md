@@ -56,3 +56,9 @@
 - [x] Ran once for the 12/07 close: 24 of 24 names, 18 of 24 sub-industries saved
 - [ ] Check the first daily run with the lookup (10:00 UTC Dec 9): names carried to the new close, missing and mismatch lists recorded — waits on that run
 - [ ] Replace the lookup with the Macro Ops API fields — waits on the API providing name and sub-industry
+
+## Holdings date-column fix (Dec 22)
+- [x] Keep all symbol rows and read the As of date beside the label or below an empty right cell
+- [x] All 243 tests pass; live-export browser check shows BUG/SPYM with As of 12/21/26; three-position regression shows XLK too
+- [x] Deploy the updated portfolio reader
+- [ ] Verify XLK in the live tab — current fresh exports have BUG and SPYM only

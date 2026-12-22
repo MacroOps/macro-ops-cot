@@ -179,10 +179,44 @@ describe("parseDtHoldingsTab", () => {
     expect(parseDtHoldingsTab(below).rows).toHaveLength(3);
   });
 
-  it("does not read an As of cell placed right under the list as a position", () => {
-    const tab = parseDtHoldingsTab(`${TAB}\r\nAs of,2026-12-21`);
+  it("reads H1 As of and H2 date without losing the first position or changing its fields", () => {
+    const lines = TAB.split("\r\n");
+    const tab = parseDtHoldingsTab([
+      `${lines[0]},As of`,
+      `${lines[1]},12/21/26`,
+      `${lines[2]},`,
+      `${lines[3]},`,
+    ].join("\r\n"));
     expect(tab.asOf).toBe("2026-12-21");
     expect(tab.rows.map((r) => r.symbol)).toEqual(["XLK", "BUG", "SPYM"]);
+    expect(tab.rows).toEqual(parseDtHoldingsTab(TAB).rows);
+  });
+
+  it("prefers the right-hand date when both right and below contain dates", () => {
+    const tab = parseDtHoldingsTab(`${HEAD},As of,12/21/26\nXLK,Tech,5.10%,Information Technology,Technology,Bearish,Bearish,12/20/26`);
+    expect(tab.asOf).toBe("2026-12-21");
+    expect(tab.rows.map((r) => r.symbol)).toEqual(["XLK"]);
+  });
+
+  it("ignores a metadata column between position columns without shifting their mappings", () => {
+    const tab = parseDtHoldingsTab("Symbol,As of,,Name,Weight,Sector,LT Status,ST Status\nXLK,12/21/26,,Tech,5.10%,Information Technology,Bearish,Bullish\nBUG,,,Cyber,2.90%,Information Technology,Bullish,Bullish");
+    expect(tab.asOf).toBe("2026-12-21");
+    expect(tab.rows).toEqual([
+      { symbol: "XLK", name: "Tech", weightPct: 5.1, sector: "Information Technology", subIndustry: "", ltStatus: "Bearish", stStatus: "Bullish" },
+      { symbol: "BUG", name: "Cyber", weightPct: 2.9, sector: "Information Technology", subIndustry: "", ltStatus: "Bullish", stStatus: "Bullish" },
+    ]);
+  });
+
+  it("never filters a nonempty Symbol because its row contains an As of label", () => {
+    const tab = parseDtHoldingsTab(`${HEAD},Notes,Date\nXLK,Tech,5.10%,Information Technology,Technology,Bearish,Bearish,As of,12/21/26\nAs of,Label,1%,Other,,,`);
+    expect(tab.asOf).toBe("2026-12-21");
+    expect(tab.rows.map((r) => r.symbol)).toEqual(["XLK", "As of"]);
+  });
+
+  it("does not fall back below a nonempty unreadable right-hand date", () => {
+    const tab = parseDtHoldingsTab(`${HEAD},As of,last Friday\nXLK,Tech,5.10%,Information Technology,Technology,Bearish,Bearish,12/21/26`);
+    expect(tab.asOf).toBeNull();
+    expect(tab.rows.map((r) => r.symbol)).toEqual(["XLK"]);
   });
 
   it("has no date when As of is missing, has no date beside it, or the date is unreadable", () => {

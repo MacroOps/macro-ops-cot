@@ -263,7 +263,7 @@ export type DtPosition = {
 };
 
 export type DtHoldingsTab = {
-  /** ISO date from the cell to the right of "As of". Null when the cell or a readable date is missing. */
+  /** ISO date beside "As of", or directly below when the right cell is empty. */
   asOf: string | null;
   rows: DtPosition[];
 };
@@ -307,23 +307,29 @@ const headerKey = (cell: string | undefined) => (cell ?? "").toLowerCase().repla
  * Reads the Holdings tab. The header row is the first row with a "Symbol" cell (it need not be
  * row 1) and columns are found by name, in any order. Positions are read from the next row down
  * to the first empty Symbol. "As of" can sit anywhere in the tab, with the date in the cell to
- * its right. A tab with no Symbol or Weight header has no rows.
+ * its right, or directly below when the right cell is empty. Date metadata never filters a
+ * position row. A tab with no Symbol or Weight header has no rows.
  */
 export function parseDtHoldingsTab(csv: string): DtHoldingsTab {
   const grid = parseCsv(csv);
 
   let asOf: string | null = null;
-  for (const r of grid) {
+  for (let rowAt = 0; rowAt < grid.length; rowAt++) {
+    const r = grid[rowAt];
     for (let i = 0; i < r.length && asOf === null; i++) {
       const m = AS_OF.exec(r[i]);
-      if (m) asOf = parseHoldingsDate(m[1] || r[i + 1]);
+      if (m) {
+        const right = (r[i + 1] ?? "").trim();
+        asOf = parseHoldingsDate(m[1] || right || grid[rowAt + 1]?.[i]);
+      }
     }
     if (asOf !== null) break;
   }
 
   const headerAt = grid.findIndex((r) => r.some((c) => headerKey(c) === "symbol"));
   if (headerAt < 0) return { asOf, rows: [] };
-  const keys = grid[headerAt].map(headerKey);
+  // Keep original column offsets; metadata columns are never position fields.
+  const keys = grid[headerAt].map((c) => AS_OF.test(c) ? "" : headerKey(c));
   const col = {
     symbol: keys.indexOf("symbol"),
     name: keys.indexOf("name"),
@@ -340,7 +346,6 @@ export function parseDtHoldingsTab(csv: string): DtHoldingsTab {
   for (const r of grid.slice(headerAt + 1)) {
     const symbol = cell(r, col.symbol);
     if (!symbol) break; // first empty Symbol ends the list
-    if (AS_OF.test(symbol)) continue; // an "As of" label placed right under the list
     rows.push({
       symbol,
       name: cell(r, col.name),
