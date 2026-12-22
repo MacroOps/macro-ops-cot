@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <style>
+    :root { --base: #181818; --middle: #be9173; }
+    @media (prefers-color-scheme: dark) {
+      :root { --base: #f4f2ec; --middle: #d2a884; }
+    }
+  </style>
+  <g transform="translate(5 3)">
+    <rect x="0" y="2" width="3.4" height="30" fill="var(--base)" />
+    <rect x="7" y="2" width="23" height="3.4" fill="#be9173" />
+    <rect x="7" y="13.3" width="17" height="3.4" fill="var(--middle)" />
+    <rect x="7" y="24.6" width="11" height="3.4" fill="var(--base)" />
+  </g>
+</svg>
