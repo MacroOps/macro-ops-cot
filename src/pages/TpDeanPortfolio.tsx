@@ -11,6 +11,12 @@ import { fmtDateShort, fmtPct, toneClass } from "@/lib/dtPortfolio/format";
 import { realizedReturnPct } from "@/lib/dtPortfolio/view";
 import { RefreshCw, Loader2 } from "lucide-react";
 
+/**
+ * Hides the Realized return and Unrealized return cards. The calculations and their
+ * data stay in place, so flipping this back to true brings the cards back unchanged.
+ */
+const SHOW_RETURN_CARDS: boolean = false;
+
 function accessMessage(e: unknown): string {
   const status = e instanceof OutsetaEdgeError ? e.status : 0;
   if (status === 401) return "Sign in to view the portfolio.";
@@ -77,18 +83,22 @@ function StatGrid({ data }: { data: DtPortfolioData }) {
       />
       <Stat label="Current drawdown" value={fmtPct(p?.currentDrawdownPct)} sub="from the highest value" tone={toneClass(p?.currentDrawdownPct)} />
       <Stat label="Cash" value={fmtPct(p?.cashPct)} sub={p?.cashDate ? `as of ${fmtDateShort(p.cashDate)}` : undefined} />
-      <Stat
-        label="Realized return"
-        value={m ? fmtPct(realizedPct, { sign: true }) : "N/A"}
-        sub={m ? `${m.realized.sales} sales · on cost sold` : undefined}
-        tone={m ? toneClass(realizedPct) : undefined}
-      />
-      <Stat
-        label="Unrealized return"
-        value={m && hasCost ? fmtPct(m.unrealized.gainPct, { sign: true }) : "N/A"}
-        sub={m && hasCost ? "on priced cost" : "needs prices"}
-        tone={m && hasCost ? toneClass(m.unrealized.gainPct) : undefined}
-      />
+      {SHOW_RETURN_CARDS && (
+        <Stat
+          label="Realized return"
+          value={m ? fmtPct(realizedPct, { sign: true }) : "N/A"}
+          sub={m ? `${m.realized.sales} sales · on cost sold` : undefined}
+          tone={m ? toneClass(realizedPct) : undefined}
+        />
+      )}
+      {SHOW_RETURN_CARDS && (
+        <Stat
+          label="Unrealized return"
+          value={m && hasCost ? fmtPct(m.unrealized.gainPct, { sign: true }) : "N/A"}
+          sub={m && hasCost ? "on priced cost" : "needs prices"}
+          tone={m && hasCost ? toneClass(m.unrealized.gainPct) : undefined}
+        />
+      )}
     </div>
   );
 }
