@@ -17,6 +17,9 @@ import { RefreshCw, Loader2 } from "lucide-react";
  */
 const SHOW_RETURN_CARDS: boolean = false;
 
+/** Hides Data notes without changing how share-count mismatches are collected. */
+const SHOW_DATA_NOTES: boolean = false;
+
 function accessMessage(e: unknown): string {
   const status = e instanceof OutsetaEdgeError ? e.status : 0;
   if (status === 401) return "Sign in to view the portfolio.";
@@ -138,7 +141,7 @@ function PortfolioBody({ data }: { data: DtPortfolioData }) {
         <DtSectorTable positions={data.positions} cashPct={cashPct} />
         <DtHoldingsTable positions={data.positions} cashPct={cashPct} />
         <DtTransactionsPanel transactions={data.transactions} asOf={data.transactionsAsOf} skipped={data.transactionsSkipped} />
-        <DataNotes data={data} />
+        {SHOW_DATA_NOTES && <DataNotes data={data} />}
       </div>
     </>
   );
