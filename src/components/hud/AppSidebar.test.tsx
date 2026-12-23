@@ -82,13 +82,10 @@ describe("Signals Lab sidebar access", () => {
 });
 
 describe("Turning Point-only sidebar layout", () => {
-  it("keeps Dual Trend expanded without a toggle and hides My Workspaces", () => {
+  it("keeps Dual Trend expanded without a toggle", () => {
     showSidebar("tp");
 
     expect(screen.getByText("Workspaces", { exact: true })).toBeInTheDocument();
-    expect(screen.queryByText("My Workspaces", { exact: true })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Research Desk/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "New workspace" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Dual Trend" })).not.toBeInTheDocument();
     expect(screen.getByText("Dual Trend", { exact: true })).toBeInTheDocument();
     for (const [name, path] of DUAL_TREND_LINKS) {
@@ -96,12 +93,9 @@ describe("Turning Point-only sidebar layout", () => {
     }
   });
 
-  it.each(["collective", "staff"] as const)("keeps Dual Trend collapsible and My Workspaces visible for %s", (tier) => {
+  it.each(["collective", "staff"] as const)("keeps Dual Trend collapsible for %s", (tier) => {
     showSidebar(tier);
 
-    expect(screen.getByText("My Workspaces", { exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Research Desk/ })).toHaveAttribute("href", "/workspace/research-desk");
-    expect(screen.getByRole("button", { name: "New workspace" })).toBeInTheDocument();
     const toggle = screen.getByRole("button", { name: "Dual Trend" });
     expect(screen.queryByRole("link", { name: "S&P 500" })).not.toBeInTheDocument();
 
@@ -112,5 +106,23 @@ describe("Turning Point-only sidebar layout", () => {
 
     fireEvent.click(toggle);
     expect(screen.queryByRole("link", { name: "S&P 500" })).not.toBeInTheDocument();
+  });
+});
+
+describe("My Workspaces access", () => {
+  it.each(["collective", "tp"] as const)("hides the workspace list and New workspace from %s members", (tier) => {
+    showSidebar(tier);
+
+    expect(screen.queryByText("My Workspaces", { exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Research Desk/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New workspace" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the workspace list and New workspace visible for staff", () => {
+    showSidebar("staff");
+
+    expect(screen.getByText("My Workspaces", { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Research Desk/ })).toHaveAttribute("href", "/workspace/research-desk");
+    expect(screen.getByRole("button", { name: "New workspace" })).toBeInTheDocument();
   });
 });

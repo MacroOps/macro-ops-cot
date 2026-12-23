@@ -239,7 +239,7 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {!turningPointOnly && <WorkspacesGroup collapsed={collapsed} pathname={pathname} />}
+        {isStaff && <WorkspacesGroup collapsed={collapsed} pathname={pathname} />}
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border space-y-1">
