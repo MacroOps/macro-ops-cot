@@ -2,6 +2,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { claimsFromOutsetaJwt, isCollectivePlanUid, isStaffPlanUid } from "../_shared/outseta-jwt.ts";
+import { unpublishedWeeks } from "../_shared/community-alpha/publish.ts";
 import { parseMode, tableFor, toDays } from "./shape.ts";
 
 const json = (body: unknown, status = 200) =>
@@ -38,6 +39,15 @@ Deno.serve(async (req) => {
   if (error) {
     console.error("community-alpha-read", error.message);
     return json({ error: "Could not load weeks" }, 500);
+  }
+  if (mode === "staging") {
+    // Staff only: which staging weeks members do not have yet.
+    const { data: live, error: le } = await sb.from(tableFor("live")).select("week_date, run_at, source");
+    if (le) {
+      console.error("community-alpha-read", le.message);
+      return json({ error: "Could not load weeks" }, 500);
+    }
+    return json({ mode, ...toDays(data ?? []), unpublished: unpublishedWeeks(data ?? [], live ?? []) });
   }
   return json({ mode, ...toDays(data ?? []) });
 });

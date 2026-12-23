@@ -1,6 +1,8 @@
 // Community Alpha finalize (step 6).
-// POST {run_id} -> merges the run's tasks into the weeks table for CA_MODE (default staging),
-// records tokens + credits on the run, sends the Slack summary once. Idempotent: re-running
+// POST {run_id} -> merges the run's tasks into the weeks table for the run's own mode (staging unless
+// the run was created live), then copies each complete scheduled week to the members' table
+// (publishDecision); incomplete weeks stay held in staging for staff to publish.
+// Records tokens + credits on the run, sends the Slack summary once. Idempotent: re-running
 // re-merges (replace per week, dedupe by permalink + tickers) and never sends a second DM.
 // Manual runs never move state.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -8,6 +10,7 @@ import { DateTime } from "npm:luxon@3";
 import { CA_CHANNELS, CA_CREDIT_CAP_PER_RUN, caCredits, channelById } from "../_shared/community-alpha/config.ts";
 import { canReprocessWeek, type ChannelResult, mergeWeek, type WeekSource } from "../_shared/community-alpha/merge.ts";
 import type { CaIdea } from "../_shared/community-alpha/validate.ts";
+import { publishDecision } from "../_shared/community-alpha/publish.ts";
 import { CA_ZONE, windowForWeekDate } from "../_shared/community-alpha/window.ts";
 import { slackCall } from "../_shared/community-alpha/slack.ts";
 
@@ -26,20 +29,20 @@ const fmtDay = (iso: string) => pt(iso).toFormat("ccc LLL d");          // Fri S
 const fmtDayYear = (iso: string) => pt(iso).toFormat("ccc LLL d, yyyy"); // Fri Sep 25, 2026
 const fmtWin = (iso: string) => pt(iso).toFormat("ccc LLL d, h:mm a");  // Fri Sep 18, 2:00 PM
 
-interface WeekOut { week: string; ideas: number; channels: number; failed: string[]; capDropped: number; creditCapped: string[]; checkFailed?: string[]; skipped?: string; start: string; end: string }
+interface WeekOut { week: string; ideas: number; channels: number; failed: string[]; capDropped: number; creditCapped: string[]; checkFailed?: string[]; skipped?: string; start: string; end: string; published?: boolean; held?: string }
 
-async function sendSlack(text: string) {
+async function sendSlack(text: string, m: "live" | "staging" = mode()) {
   const token = Deno.env.get("CA_SLACK_BOT_TOKEN")!;
-  if (mode() !== "staging") throw new Error("live Slack channel not configured");
+  if (m !== "staging") throw new Error("live Slack channel not configured");
   // No link or media previews: the old system's message has none.
   for (const u of STAGING_RECIPIENTS) {
     await slackCall(token, "chat.postMessage", { channel: u, text, unfurl_links: "false", unfurl_media: "false" });
   }
 }
 
-/** Old system's format, exactly (with [STAGING] prefix in staging). */
+/** Old system's format (with [STAGING] prefix while any week is still staging-only), plus a publish line per week. */
 export function buildText(weeks: WeekOut[], staging = mode() === "staging"): string {
-  const prefix = staging ? "[STAGING] " : "";
+  const prefix = staging && weeks.some((w) => !w.published) ? "[STAGING] " : "";
   const lines: string[] = [];
   if (weeks.length === 1) {
     const w = weeks[0];
@@ -52,6 +55,12 @@ export function buildText(weeks: WeekOut[], staging = mode() === "staging"): str
     lines.push(`${prefix}*<${PAGE_URL}|MO Community Alpha — Catching up: ${weeks.length} weekly digests>*`);
     lines.push(`_Now caught up through ${fmtDayYear(last.end)}._`);
     for (const w of weeks) lines.push(`• *${fmtDay(w.end)}* - ${w.skipped ? `skipped (${w.skipped})` : `${w.ideas} ideas`}`);
+  }
+  if (staging) {
+    for (const w of weeks) {
+      if (w.published) lines.push(`:white_check_mark: ${fmtDay(w.end)}: published to members.`);
+      else if (!w.skipped) lines.push(`:warning: ${fmtDay(w.end)}: held in Staging, not published to members (${w.held ?? "not complete"}). Publish it from the Staging tab when ready.`);
+    }
   }
   for (const w of weeks) {
     const dcf = w.checkFailed ?? [];
@@ -66,9 +75,11 @@ export function buildText(weeks: WeekOut[], staging = mode() === "staging"): str
 
 async function finalize(runId: string, forceArchive: boolean, noDm = false) {
   const sb = db();
-  const table = mode() === "live" ? "community_alpha_weeks" : "community_alpha_weeks_staging";
   const { data: run, error } = await sb.from("community_alpha_runs").select("*").eq("id", runId).single();
   if (error || !run) throw new Error(`run not found`);
+  // The run's recorded mode decides where it lands, so a run never publishes under another mode.
+  const runMode: "live" | "staging" = run.mode === "live" ? "live" : "staging";
+  const table = runMode === "live" ? "community_alpha_weeks" : "community_alpha_weeks_staging";
   const { data: tasks, error: te } = await sb.from("community_alpha_tasks").select("*").eq("run_id", runId);
   if (te) throw new Error(te.message);
   if (tasks!.some((t) => t.status === "pending" || t.status === "running")) throw new Error("run still has open tasks");
@@ -117,7 +128,21 @@ async function finalize(runId: string, forceArchive: boolean, noDm = false) {
     if (up.error) throw new Error(up.error.message);
     const creditCapped = wt.filter((t) => t.error === "credit_cap").map((t) => channelById(t.channel_id)?.name ?? t.channel_id);
     const checkFailed = wt.filter((t) => t.error === "direction_check_failed").map((t) => channelById(t.channel_id)?.name ?? t.channel_id);
-    weeks.push({ week: a, ideas: m.ideas.length, channels: row.channels_scanned, failed, creditCapped, checkFailed, capDropped: m.capDropped, start: w.startIso, end: w.endIso });
+    // Members' page: a complete scheduled week is copied over as soon as it is saved.
+    let published = runMode === "live";
+    let held: string | undefined;
+    if (runMode === "staging") {
+      const { data: liveRow, error: le } = await sb.from("community_alpha_weeks").select("source").eq("week_date", a).maybeSingle();
+      if (le) throw new Error(le.message);
+      const d = publishDecision(run, { channelStatus: merged }, liveRow as { source: WeekSource } | null);
+      held = d.held;
+      if (d.publish) {
+        const pub = await sb.from("community_alpha_weeks").upsert(row, { onConflict: "week_date" });
+        if (pub.error) throw new Error(pub.error.message);
+        published = true;
+      }
+    }
+    weeks.push({ week: a, ideas: m.ideas.length, channels: row.channels_scanned, failed, creditCapped, checkFailed, capDropped: m.capDropped, start: w.startIso, end: w.endIso, published, held });
   }
 
   const credits = Math.round(Number(run.ai_credits ?? caCredits(inTok, outTok)) * 1000) / 1000;
@@ -125,24 +150,25 @@ async function finalize(runId: string, forceArchive: boolean, noDm = false) {
     extract_credits: Math.round(caCredits(run.extract_input_tokens ?? 0, run.extract_output_tokens ?? 0) * 1000) / 1000,
     check_credits: Math.round(caCredits(run.check_input_tokens ?? 0, run.check_output_tokens ?? 0) * 1000) / 1000,
   };
-  const text = buildText(weeks);
+  const text = buildText(weeks, runMode === "staging");
   let dmSent = false;
-  if (!run.dm_sent_at && !noDm) { await sendSlack(text); dmSent = true; }
+  if (!run.dm_sent_at && !noDm) { await sendSlack(text, runMode); dmSent = true; }
   const warnings = weeks.flatMap((w) => [
     ...w.failed.map((c) => `${w.week} ${c} failed`),
     ...(w.capDropped ? [`${w.week} cap dropped ${w.capDropped}`] : []),
     ...(w.creditCapped.length ? [`${w.week} credit cap: ${w.creditCapped.join(", ")}`] : []),
+    ...(runMode === "staging" && !run.is_manual && !w.published && !w.skipped ? [`${w.week} held, not published`] : []),
   ]);
   await sb.from("community_alpha_runs").update({
     status: "done", finalized_at: new Date().toISOString(), finished_at: run.finished_at ?? new Date().toISOString(),
     token_usage: { input_tokens: inTok, output_tokens: outTok, ai_calls: run.ai_calls ?? 0, ...split }, credits_used: credits, warnings,
-    summary: `finalized into ${table}: ${weeks.map((w) => `${w.week}=${w.skipped ? "skipped" : w.ideas}`).join(", ")}`,
+    summary: `finalized into ${table}: ${weeks.map((w) => `${w.week}=${w.skipped ? "skipped" : w.ideas}`).join(", ")}${runMode === "staging" ? `; published to members: ${weeks.filter((w) => w.published).map((w) => w.week).join(", ") || "none"}` : ""}`,
     ...(dmSent ? { dm_sent_at: new Date().toISOString(), dm_text: text } : {}),
   }).eq("id", runId);
   // State: scheduled runs only (step 7). Manual runs never move state.
   if (!run.is_manual && run.trigger === "scheduled" && weeks.length) {
     const latest = anchors[anchors.length - 1];
-    await sb.from("community_alpha_state").update({ last_anchor_at: windowForWeekDate(latest).endIso }).eq("id", mode() === "live" ? 1 : 2);
+    await sb.from("community_alpha_state").update({ last_anchor_at: windowForWeekDate(latest).endIso }).eq("id", runMode === "live" ? 1 : 2);
   }
   return { weeks, input_tokens: inTok, output_tokens: outTok, credits, ...split, dm_sent: dmSent, dm_text: text, previous_dm_text: run.dm_text ?? null };
 }

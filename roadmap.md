@@ -67,3 +67,9 @@
 - [x] All 243 tests pass; live-export browser check shows BUG/SPYM with As of 12/21/26; three-position regression shows XLK too
 - [x] Deploy the updated portfolio reader
 - [ ] Verify XLK in the live tab — current fresh exports have BUG and SPYM only
+
+## Community Alpha publishing (Dec 23)
+- [x] Friday job copies complete scheduled weeks to members; incomplete weeks held; staff "Publish to members" on Staging
+- [x] Backlog: copied the 10 complete staged weeks (10/02–12/18) to members
+- [x] Backlog: 10/23 (#ideas-fx) and 12/11 (#general) re-read successfully and published
+- [ ] Confirm the Friday 12/25 run publishes on its own — waits on that run

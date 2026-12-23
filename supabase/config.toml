@@ -21,3 +21,6 @@ verify_jwt = false
 
 [functions.dt-portfolio-read]
 verify_jwt = false
+
+[functions.community-alpha-publish]
+verify_jwt = false

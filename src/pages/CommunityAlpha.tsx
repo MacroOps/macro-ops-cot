@@ -8,11 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useEntitlements } from "@/hooks/useCollectiveAccess";
 import { outsetaEdgePost } from "@/lib/outseta/edge";
+import { UnpublishedWeeks } from "@/components/communityAlpha/UnpublishedWeeks";
 import { mountDashboard } from "./communityAlphaDashboard";
 import "./community-alpha.css";
 
 type Mode = "live" | "staging";
-type Payload = { generated_at: string | null; days: unknown[] };
+type Payload = { generated_at: string | null; days: unknown[]; unpublished?: string[] };
 
 const MODE_KEY = "ca-data-mode";
 
@@ -24,6 +25,8 @@ export default function CommunityAlpha() {
   });
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [unpublished, setUnpublished] = useState<string[]>([]);
+  const [reload, setReload] = useState(0);
 
   const dateListRef = useRef<HTMLUListElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
@@ -43,11 +46,21 @@ export default function CommunityAlpha() {
     let cancelled = false;
     setData(null);
     setError(null);
+    setUnpublished([]);
     outsetaEdgePost<Payload>("community-alpha-read", { mode })
-      .then((d) => { if (!cancelled) setData({ generated_at: d.generated_at, days: d.days ?? [] }); })
+      .then((d) => {
+        if (cancelled) return;
+        setData({ generated_at: d.generated_at, days: d.days ?? [] });
+        setUnpublished(mode === "staging" ? d.unpublished ?? [] : []);
+      })
       .catch((e: Error) => { if (!cancelled) setError(e.message); });
     return () => { cancelled = true; };
-  }, [mode, user, isStaff]);
+  }, [mode, user, isStaff, reload]);
+
+  const publishWeek = async (weekDate: string) => {
+    await outsetaEdgePost("community-alpha-publish", { week_date: weekDate });
+    setReload((n) => n + 1);
+  };
 
   useEffect(() => {
     if (!data || !dateListRef.current || !mainRef.current || !searchRef.current || !clearRef.current) return;
@@ -93,6 +106,8 @@ export default function CommunityAlpha() {
               </div>
             )}
           />
+
+          {isStaff && mode === "staging" && ready && <UnpublishedWeeks weeks={unpublished} onPublish={publishWeek} />}
 
           {error ? (
             <div className="ca-status">Couldn't load Community Alpha: {error}</div>
