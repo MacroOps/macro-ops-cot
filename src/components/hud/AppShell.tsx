@@ -21,12 +21,14 @@ function ShellHeader({
   showSidebarTrigger,
   viewAsHint,
   showExternalLinks = false,
+  showLiveIndicator = true,
 }: {
   title: string;
   showSidebarTrigger: boolean;
   viewAsHint?: ViewAsMode | null;
   /** Research and Slack stay behind the paywall. */
   showExternalLinks?: boolean;
+  showLiveIndicator?: boolean;
 }) {
   return (
     <header className="h-11 flex items-center justify-between border-b border-border bg-surface/40 px-3">
@@ -68,10 +70,12 @@ function ShellHeader({
             </a>
           </>
         )}
-        <div className="hidden md:flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-          <Circle className="h-2 w-2 fill-success text-success" />
-          <span>Live</span>
-        </div>
+        {showLiveIndicator && (
+          <div className="hidden md:flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+            <Circle className="h-2 w-2 fill-success text-success" />
+            <span>Live</span>
+          </div>
+        )}
       </div>
     </header>
   );
@@ -96,7 +100,7 @@ export function AppShell({
   if (isLoading) {
     return (
       <div className="min-h-screen flex flex-col w-full bg-background">
-        <ShellHeader title={title} showSidebarTrigger={false} />
+        <ShellHeader title="Foundation Macro" showSidebarTrigger={false} showLiveIndicator={false} />
         <div className="flex-1 flex items-center justify-center">
           <HudLoader />
         </div>
@@ -107,7 +111,7 @@ export function AppShell({
   if (sessionUnconfirmed) {
     return (
       <div className="min-h-screen flex flex-col w-full bg-background">
-        <ShellHeader title={title} showSidebarTrigger={false} />
+        <ShellHeader title="Foundation Macro" showSidebarTrigger={false} showLiveIndicator={false} />
         <SessionUnconfirmedGate />
       </div>
     );
@@ -116,7 +120,7 @@ export function AppShell({
   if (!hasAccess) {
     return (
       <div className="min-h-screen flex flex-col w-full bg-background">
-        <ShellHeader title={title} showSidebarTrigger={false} />
+        <ShellHeader title="Foundation Macro" showSidebarTrigger={false} showLiveIndicator={false} />
         <PaywallGate signedIn={signedIn} />
       </div>
     );
